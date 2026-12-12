@@ -1,0 +1,64 @@
+import type { Storage, DuplicateIdError } from './storage.ts';
+import { DuplicateIdError as DupErr } from './storage.ts';
+import type { OntologyDef } from './model.ts';
+
+export interface ImportResult { imported: number; skipped: { line: number; reason: string }[]; errors: { line: number; reason: string }[]; }
+
+const parseCsv = (text: string): string[][] => {
+  const rows: string[][] = [];
+  let row: string[] = []; let field = ''; let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; continue; }
+        inQuotes = false; continue;
+      }
+      field += ch; continue;
+    }
+    if (ch === '"') { inQuotes = true; continue; }
+    if (ch === ',') { row.push(field); field = ''; continue; }
+    if (ch === '\n') { row.push(field); field = ''; rows.push(row); row = []; continue; }
+    if (ch === '\r') continue;
+    field += ch;
+  }
+  if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+  return rows;
+};
+
+export async function importCsv(csvText: string, mapping: Record<string, string>, storage: Storage, targetType: string, def?: OntologyDef): Promise<ImportResult> {
+  const result: ImportResult = { imported: 0, skipped: [], errors: [] };
+  const rows = parseCsv(csvText);
+  if (rows.length === 0) return result;
+  const header = rows[0];
+  if (!header.includes('id')) { result.errors.push({ line: 1, reason: 'missing id column' }); return result; }
+  const obj = def?.objects.find(o => o.name === targetType);
+  const propTypes = new Map((obj?.properties ?? []).map(p => [p.name, p.type]));
+  for (let i = 1; i < rows.length; i++) {
+    const line = i + 1;
+    const row = rows[i];
+    if (row.length !== header.length) { result.errors.push({ line, reason: `column count ${row.length} != ${header.length}` }); continue; }
+    const cells: Record<string, string> = {};
+    header.forEach((h, idx) => { cells[h] = row[idx] ?? ''; });
+    const id = cells['id'] ?? '';
+    if (!id) { result.errors.push({ line, reason: 'missing id' }); continue; }
+    const props: Record<string, unknown> = {};
+    let typeError = '';
+    for (const [col, prop] of Object.entries(mapping)) {
+      const v = cells[col];
+      const t = propTypes.get(prop);
+      if (t === 'money' && !/^\d+\.\d{2}$/.test(v)) { typeError = `prop ${prop} expects money format (e.g. 100.00)`; break; }
+      if (t === 'number' && !/^-?\d+(\.\d+)?$/.test(v)) { typeError = `prop ${prop} expects number`; break; }
+      props[prop] = v;
+    }
+    if (typeError) { result.errors.push({ line, reason: typeError }); continue; }
+    try {
+      await storage.appendInstance(targetType, id, props);
+      result.imported++;
+    } catch (e) {
+      if (e instanceof DupErr) result.skipped.push({ line, reason: `duplicate id ${id}` });
+      else result.errors.push({ line, reason: String(e) });
+    }
+  }
+  return result;
+}
