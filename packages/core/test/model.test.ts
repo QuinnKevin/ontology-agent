@@ -31,3 +31,8 @@ test('accepts valid b2b subset', () => {
   const errors = validateOntology(B2B_SUBSET).errors;
   assert.deepEqual(errors, []);
 });
+test('rejects unknown property type', () => {
+  const def: OntologyDef = { objects: [{ name: 'kefu', properties: [{ name: 'amount', type: 'amount' as never, required: true }] }], links: [], actions: [] };
+  const errors = validateOntology(def).errors;
+  assert.ok(errors.some(e => e.includes('invalid-property-type')));
+});

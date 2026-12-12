@@ -1,4 +1,5 @@
 const VALID_LEVELS = ['read', 'internal-write', 'external-effect'];
+const VALID_PROP_TYPES = ['text', 'number', 'money', 'date', 'reference'];
 export function validateOntology(def) {
     const errors = [];
     const seen = new Set();
@@ -11,6 +12,8 @@ export function validateOntology(def) {
             if (propNames.has(p.name))
                 errors.push(`duplicate-property: ${o.name}.${p.name}`);
             propNames.add(p.name);
+            if (!VALID_PROP_TYPES.includes(p.type))
+                errors.push(`invalid-property-type: ${o.name}.${p.name}: ${p.type}`);
         }
     }
     for (const l of def.links) {

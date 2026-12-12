@@ -71,6 +71,13 @@ export function apply(ctx, config) {
       },
     })),
     ctx.tools.register(defineTool({
+      name: 'ontology_read_definition',
+      description: '读取当前已生效的本体定义与待批定义候选(只读)。用于核对对象/属性/动作是否已生效。',
+      parameters: {},
+      output: { schema: { type: 'object', additionalProperties: true }, render: (args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
+      execute: async () => ({ ontology: await svc.loadOntology(), pending_definitions: await svc.listDefinitionProposals() }),
+    })),
+    ctx.tools.register(defineTool({
       name: 'ontology_list_candidates',
       description: '列出候选操作及其状态(只读)。审核决定权只属于用户,不提供给你。',
       parameters: {},
@@ -82,7 +89,7 @@ export function apply(ctx, config) {
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_propose_definition',
-      description: '批量提交本体定义候选(对象/属性/关系/动作)。每条必须附数据依据。随后系统向用户发起批准/拒绝询问;确认后生效。',
+      description: '批量提交本体定义候选。条目字段规范(必须严格遵守,否则校验失败): object 条目 content = { name, properties: [{ name, type, required, refType? }] },type 只允许 text|number|money|date|reference; property 条目 content = { object, property: { name, type, required, refType? } }; link 条目 content = { name, from, to, cardinality },cardinality 只允许 1:1|1:N|N:M; action 条目 content = { name, objectType, params: [], checks: [], level, functions: [] },level 只允许 read|internal-write|external-effect,functions 可用值 create-instance。每条必附 evidence。提交后系统向用户发起批准/拒绝询问;确认后生效。',
       parameters: {
         entries: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '候选条目数组,每项 { id, kind, content, evidence }。' },
       },

@@ -10,6 +10,7 @@ export interface ActionDef { name: string; objectType: string; params: ParamDef[
 export interface OntologyDef { objects: ObjectTypeDef[]; links: LinkDef[]; actions: ActionDef[]; }
 
 const VALID_LEVELS: ConsequenceLevel[] = ['read', 'internal-write', 'external-effect'];
+const VALID_PROP_TYPES: PropertyType[] = ['text', 'number', 'money', 'date', 'reference'];
 
 export function validateOntology(def: OntologyDef): { errors: string[] } {
   const errors: string[] = [];
@@ -21,6 +22,7 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
     for (const p of o.properties) {
       if (propNames.has(p.name)) errors.push(`duplicate-property: ${o.name}.${p.name}`);
       propNames.add(p.name);
+      if (!VALID_PROP_TYPES.includes(p.type)) errors.push(`invalid-property-type: ${o.name}.${p.name}: ${p.type}`);
     }
   }
   for (const l of def.links) {
