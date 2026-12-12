@@ -1,0 +1,28 @@
+/** 四个 agent 工具的执行函数:纯函数,单测入口。角色由调用方传入。 */
+export const TOOL_NAMES = ['ontology_query', 'ontology_submit_candidate', 'ontology_list_candidates', 'ontology_propose_definition'];
+
+export async function handleQuery(args, svc, role) {
+  if (args.instance_id) {
+    const row = await svc.get(args.object_type, args.instance_id, role);
+    return row === null ? { found: false } : { found: true, instance: row };
+  }
+  const rows = await svc.query(args.object_type, args.filter ?? {}, role);
+  return { count: rows.length, rows };
+}
+
+export async function handleSubmitCandidate(args, svc) {
+  const id = await svc.propose({
+    action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '',
+  });
+  return { candidate_id: id, status: 'pending', note: '候选已提交,等待用户在审核界面确认;你无权执行' };
+}
+
+export async function handleListCandidates(args, svc) {
+  const all = await svc.listCandidates();
+  const list = all.map(c => ({ id: c.id, action: c.action, status: c.status, level: c.level, createdAt: c.createdAt, hasEvidence: (c.evidence?.length ?? 0) > 0 }));
+  return { count: list.length, candidates: list };
+}
+
+export async function handleProposeDefinition(args, svc) {
+  return { proposed_ids: await svc.proposeDefinitions(args.entries ?? []) };
+}
