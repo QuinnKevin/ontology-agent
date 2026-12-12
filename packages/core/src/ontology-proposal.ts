@@ -30,19 +30,19 @@ export function reviewProposal(entries: ProposalEntry[], decisions: ReviewDecisi
   };
   for (const e of byId.values()) {
     if (e.status !== 'accepted' && e.status !== 'modified') continue;
-    const content = (e.status === 'modified' ? e.modifiedContent : e.content) as Record<string, unknown>;
+    const content = (e.status === 'modified' ? e.modifiedContent : e.content) as unknown as Record<string, unknown>;
     if (e.kind === 'object') {
-      const o = content as ObjectTypeDef;
+      const o = content as unknown as ObjectTypeDef;
       upsertObject(o.name, [...(o.properties ?? [])]);
     } else if (e.kind === 'property') {
-      const p = content as { object: string; property: PropertyDef };
+      const p = content as unknown as { object: string; property: PropertyDef };
       upsertObject(p.object, [p.property]);
     } else if (e.kind === 'link') {
-      const l = content as LinkDef;
+      const l = content as unknown as LinkDef;
       const i = applied.links.findIndex(x => x.name === l.name);
       if (i >= 0) applied.links[i] = l; else applied.links.push(l);
     } else if (e.kind === 'action') {
-      const a = content as ActionDef;
+      const a = content as unknown as ActionDef;
       const i = applied.actions.findIndex(x => x.name === a.name);
       if (i >= 0) applied.actions[i] = a; else applied.actions.push(a);
     }
