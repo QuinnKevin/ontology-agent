@@ -7,7 +7,8 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./tools": "./src/tools.js"
   },
   "files": [
     "index.js",
@@ -15,7 +16,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
-    "icon.svg"
+    "icon.svg",
+    "src"
   ],
   "engines": {
     "dsh": "^0.3.0-rc.1"
