@@ -55,3 +55,19 @@ test('quoted field with comma parses as one value', async () => {
     assert.equal(rows[0].props.name, 'ACME, Inc.');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test('negative money is accepted', async () => {
+  const { dir, s } = await seed();
+  try {
+    const r = await importCsv('id,name,limit\nC-1,ACME,-50.00\n', { name: 'name', limit: 'limit' }, s, 'kefu', def);
+    assert.equal(r.imported, 1);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('required prop missing is an error', async () => {
+  const { dir, s } = await seed();
+  try {
+    const r = await importCsv('id,name\nC-1,\n', { name: 'name' }, s, 'kefu', def);
+    assert.equal(r.errors.length, 1);
+    assert.ok(r.errors[0].reason.includes('required'));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

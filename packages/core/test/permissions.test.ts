@@ -34,8 +34,10 @@ test('visibleProps hides purchase cost', () => {
 test('canApprove follows action grants, same API for agent and human', () => {
   assert.equal(perms.canApprove('finance', 'shoukuan-hexiao'), true);
   assert.equal(perms.canApprove('finance', 'delete-order'), false);
-  // agent 以同一角色名调用同一 API：结果一致
-  assert.equal(perms.canApprove('finance', 'shoukuan-hexiao'), perms.canApprove('finance', 'shoukuan-hexiao'));
+  // agent 与人类共用同一 API：权限判定只看角色名，与调用方身份无关（纯函数）
+  const perms2 = createPermissions(roles);
+  assert.equal(perms.canApprove('finance', 'shoukuan-hexiao'), perms2.canApprove('finance', 'shoukuan-hexiao'));
+  assert.deepEqual(perms.effectiveFilter('finance', 'kefu'), perms2.effectiveFilter('finance', 'kefu'));
 });
 test('same-key query does not override row filter (AND semantics)', () => {
   const merged = perms.effectiveFilter('finance', 'kefu', { owner: 'sales-B' });
