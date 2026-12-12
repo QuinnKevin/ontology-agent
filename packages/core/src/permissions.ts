@@ -18,11 +18,7 @@ export function createPermissions(roles: RoleDef[]): Permissions {
       const r = byName.get(role);
       const grant = r?.objectGrants[type];
       if (!grant) return null;
-      const merged: Filter = { ...(grant.rowFilter ?? {}), ...(query ?? {}) };
-      if (Object.keys(merged).some(k => grant.rowFilter?.[k] !== undefined && query?.[k] !== undefined && grant.rowFilter[k] !== query[k])) {
-        // 同名条件不同值：并入 in 语义前先保留两侧（交集由调用方查询引擎执行）
-      }
-      return merged;
+      return { ...(grant.rowFilter ?? {}), ...(query ?? {}) };
     },
     visibleProps(role, type) {
       const r = byName.get(role);
