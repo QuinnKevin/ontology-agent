@@ -36,7 +36,10 @@ export function apply(ctx, config) {
         filter: { type: 'object', additionalProperties: true, description: '属性名到值的映射;值可为字符串、数字或 { in: [...] }。缺省查全部可见实例。' },
         instance_id: { type: 'string', description: '指定实例 ID 时只查该实例。' },
       },
-      output: { schema: { type: 'object', additionalProperties: true } },
+      output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
+    },
       execute: (args) => handleQuery(args, svc, role),
     })),
     ctx.tools.register(defineTool({
@@ -48,7 +51,10 @@ export function apply(ctx, config) {
         evidence: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '数据依据列表,每项 { ref, note? };至少一项。' },
         reasoning: { type: 'string', required: true, description: '推理理由。' },
       },
-      output: { schema: { type: 'object', additionalProperties: true } },
+      output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
+    },
       execute: async (args) => {
         const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
         return askApprove(id, args.action, args.params ?? {}, args.reasoning ?? '', args.evidence ?? []);
@@ -58,7 +64,10 @@ export function apply(ctx, config) {
       name: 'ontology_list_candidates',
       description: '列出候选操作及其状态(只读)。审核决定权只属于用户,不提供给你。',
       parameters: {},
-      output: { schema: { type: 'object', additionalProperties: true } },
+      output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
+    },
       execute: (args) => handleListCandidates(args, svc),
     })),
     ctx.tools.register(defineTool({
@@ -67,7 +76,10 @@ export function apply(ctx, config) {
       parameters: {
         entries: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '候选条目数组,每项 { id, kind, content, evidence }。' },
       },
-      output: { schema: { type: 'object', additionalProperties: true } },
+      output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
+    },
       execute: async (args) => {
         const ids = await svc.proposeDefinitions(args.entries ?? []);
         if (!currentAgent) return { proposed_ids: ids, outcome: 'unavailable' };
