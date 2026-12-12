@@ -17,6 +17,8 @@ export class OntologyService {
   revoke(id: string, actor: string, reason: string): Promise<void>;
   expire(): Promise<number>;
   disposeCandidate(id: string, note: string): Promise<void>;
+  executeCandidate(id: string): Promise<{ id: string; status: string; changes?: unknown[]; error?: string }>;
+  runFunctions(def: { objectType: string; functions: string[] }, params: Record<string, unknown>): Promise<unknown[]>;
   auditQuery(filter: { objectType?: string; actor?: string; from?: string; to?: string }): Promise<unknown[]>;
   proposeDefinitions(entries: ProposalEntry[]): Promise<string[]>;
   listDefinitionProposals(): Promise<ProposalEntry[]>;

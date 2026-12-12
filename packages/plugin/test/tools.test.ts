@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
-import { TOOL_NAMES, handleQuery, handleSubmitCandidate, handleListCandidates, handleProposeDefinition } from '../src/tool-handlers.js';
+import { TOOL_NAMES, handleQuery, handleSubmitCandidate, handleListCandidates, handleProposeDefinition, applyApproval } from '../src/tool-handlers.js';
 import type { OntologyDef, RoleDef } from '@agent-platform/core';
 
 const B2B: OntologyDef = { objects: [{ name: 'kefu', properties: [{ name: 'name', type: 'text', required: true }, { name: 'owner', type: 'text', required: true }] }], links: [], actions: [{ name: 'create-quotation', objectType: 'kefu', params: [], checks: [], level: 'internal-write', functions: [] }] };
@@ -48,5 +48,33 @@ test('handleProposeDefinition rejects entries without evidence', async () => {
     await assert.rejects(() => handleProposeDefinition({ entries: [{ id: 'o1', kind: 'object', content: { name: 'order', properties: [] } }] }, svc));
     const ok = await handleProposeDefinition({ entries: [{ id: 'o1', kind: 'object', content: { name: 'order', properties: [] }, evidence: 'orders.csv' }] }, svc);
     assert.deepEqual(ok.proposed_ids, ['o1']);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('applyApproval maps allowed-once to approved', async () => {
+  const { dir, svc } = await seed();
+  try {
+    const id = await svc.propose({ action: 'create-quotation', params: {}, evidence: [{ ref: 'kefu:C-1' }], reasoning: 't' });
+    const r = await applyApproval(svc, id, 'sales', 'allowed-once');
+    assert.equal(r.status, 'approved');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('applyApproval maps rejected with reason to rejected', async () => {
+  const { dir, svc } = await seed();
+  try {
+    const id = await svc.propose({ action: 'create-quotation', params: {}, evidence: [{ ref: 'kefu:C-1' }], reasoning: 't' });
+    const r = await applyApproval(svc, id, 'sales', 'rejected', '金额不对');
+    assert.equal(r.status, 'rejected');
+    const [c] = await svc.listCandidates();
+    assert.ok(c.decisions.some(d => d.kind === 'reject' && d.reason === '金额不对'));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('applyApproval leaves pending on unavailable', async () => {
+  const { dir, svc } = await seed();
+  try {
+    const id = await svc.propose({ action: 'create-quotation', params: {}, evidence: [{ ref: 'kefu:C-1' }], reasoning: 't' });
+    const r = await applyApproval(svc, id, 'sales', 'unavailable');
+    assert.equal(r.status, 'pending');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

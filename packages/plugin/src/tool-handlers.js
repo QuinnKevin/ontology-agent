@@ -26,3 +26,10 @@ export async function handleListCandidates(args, svc) {
 export async function handleProposeDefinition(args, svc) {
   return { proposed_ids: await svc.proposeDefinitions(args.entries ?? []) };
 }
+
+/** 审批结果 → 候选状态迁移(纯函数)。outcome 为 DSH 审批缝隙的四类结果。 */
+export async function applyApproval(svc, candidateId, role, outcome, reason) {
+  if (outcome === 'allowed-once') { await svc.approve(candidateId, role); return { candidate_id: candidateId, outcome, status: 'approved' }; }
+  if (outcome === 'rejected') { await svc.reject(candidateId, role, reason || 'user rejected'); return { candidate_id: candidateId, outcome, status: 'rejected' }; }
+  return { candidate_id: candidateId, outcome, status: 'pending', note: '无人应答或已取消,候选保持待确认' };
+}

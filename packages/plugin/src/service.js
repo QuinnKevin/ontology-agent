@@ -49,14 +49,57 @@ export class OntologyService {
   }
   async get(type, id, role) { const rows = await this.query(type, {}, role); return rows.find(r => r.id === id) ?? null; }
   async listCandidates() { await this.ready(); return this.queue.list(); }
+  async executeCandidate(id) {
+    await this.ready();
+    const c = (await this.queue.list()).find(x => x.id === id);
+    if (!c) throw new Error(`candidate not found: ${id}`);
+    const def = this.ontology?.actions.find(a => a.name === c.action);
+    if (!def) throw new Error(`no such action: ${c.action}`);
+    await this.queue.markExecuting(id);
+    try {
+      const changes = await this.runFunctions(def, c.params);
+      await this.queue.succeed(id, changes, def.level === 'external-effect' ? `idem-${id}` : undefined);
+      await this.audit.appendExecution({ objectType: def.objectType, objectId: id, actor: '', at: new Date().toISOString(), detail: { changes } });
+      return { id, status: 'succeeded', changes };
+    } catch (e) {
+      await this.queue.fail(id, String(e));
+      return { id, status: 'failed', error: String(e) };
+    }
+  }
+  async runFunctions(def, params) {
+    const changes = [];
+    for (const fn of def.functions ?? []) {
+      if (fn === 'create-instance') {
+        const id = params.id ?? `auto-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+        const props = { ...params }; delete props.id;
+        await this.storage.appendInstance(def.objectType, id, props);
+        changes.push({ fn, objectType: def.objectType, id });
+      } else if (fn === 'update-instance') {
+        throw new Error('update-instance 未实现: 演示版仅支持 create-instance');
+      } else {
+        throw new Error(`unknown function: ${fn}`);
+      }
+    }
+    return changes;
+  }
   async propose(input) {
     await this.ready();
     const def = this.ontology?.actions.find(a => a.name === input.action);
     if (!def) throw new Error(`no such action: ${input.action}`);
-    return this.queue.propose({ ...input, level: def.level });
+    const id = await this.queue.propose({ ...input, level: def.level });
+    await this.audit.appendProposal({ objectType: def.objectType, objectId: id, actor: 'agent', at: new Date().toISOString(), detail: { action: input.action, params: input.params, reasoning: input.reasoning, evidence: input.evidence } });
+    return id;
   }
-  async approve(id, actor) { await this.ready(); await this.queue.approve(id, actor); }
-  async reject(id, actor, reason) { await this.ready(); await this.queue.reject(id, actor, reason); }
+  async approve(id, actor) {
+    await this.ready(); await this.queue.approve(id, actor);
+    const c = (await this.queue.list()).find(x => x.id === id);
+    await this.audit.appendDecision({ objectType: c?.action ?? '', objectId: id, actor, at: new Date().toISOString(), detail: { decision: 'approve' } });
+  }
+  async reject(id, actor, reason) {
+    await this.ready(); await this.queue.reject(id, actor, reason);
+    const c = (await this.queue.list()).find(x => x.id === id);
+    await this.audit.appendDecision({ objectType: c?.action ?? '', objectId: id, actor, at: new Date().toISOString(), detail: { decision: 'reject', reason } });
+  }
   async revoke(id, actor, reason) { await this.ready(); await this.queue.revoke(id, actor, reason); }
   async expire() { await this.ready(); return this.queue.expireOverdue(); }
   async disposeCandidate(id, note) { await this.ready(); await this.queue.dispose(id, note); }

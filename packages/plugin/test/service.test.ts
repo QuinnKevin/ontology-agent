@@ -66,3 +66,16 @@ test('approve by role without grant is rejected', async () => {
     await assert.rejects(() => svc.approve(id, 'finance'));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test('executeCandidate applies create-instance and writes three audit layers', async () => {
+  const { dir, svc } = await seed();
+  try {
+    const act: OntologyDef = { objects: [{ name: 'baojia', properties: [{ name: 'amount', type: 'money', required: true }] }], links: [], actions: [{ name: 'create-quotation', objectType: 'baojia', params: [], checks: [], level: 'internal-write', functions: ['create-instance'] }] };
+    await svc.saveOntology(act);
+    const id = await svc.propose({ action: 'create-quotation', params: { amount: '100.00' }, evidence: [{ ref: 'x' }], reasoning: 't' });
+    await svc.approve(id, 'sales');
+    const r = await svc.executeCandidate(id);
+    assert.equal(r.status, 'succeeded');
+    const rows = await svc.auditQuery({});
+    assert.deepEqual(rows.map((x: any) => x.layer), ['proposal', 'decision', 'execution']);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
