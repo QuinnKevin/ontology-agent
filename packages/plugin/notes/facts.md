@@ -1,0 +1,103 @@
+# 接口事实确认（计划 2 Task 0）
+
+> 每条附来源文件与行号;执行时一律引用本文件。
+
+## 1. 运行版本与 engines.dsh
+- DSH CLI 版本: 0.3.0-rc.1（来源 dsh/package.json）
+- engines.dsh 建议: ^0.3.0-rc.1
+
+## 2. 服务提供与消费（已确认）
+- 提供（来源 cordis/src/reflect.ts Context 接口声明区）: `provide(name: string, value?: any): () => void`——在当前 fiber 名下注册服务实现，返回注销函数；同作用域已提供时抛错。服务类 default export 是另一种形式（jobs-local 即此），本插件用 apply 形式 + provide。
+- 消费: `get(name, strict?)` 读取；或 `inject: ['ontology']` 注入（类型经 declare module 增强，未增强时按 any）。
+## 3. 工具测试套件
+- Ruling: dsh-tool-testkit 未随安装发布（仅 tool-bash 的 devDependencies），不可用。工具测试改为：把每个工具的 execute 抽为纯函数（入参 args+service，出结果），用 node:test 单测；defineTool 包装层的正确性以安装激活+会话实测为准。
+## 4. shipped preset 基础清单（minimal.patch.yml）
+```yaml
+# Agent preset minimal: one `@deepseek-ai/dsh-agent-preset` declaration inserted
+# after the web patch. Edits saved from the Web editor override this row's
+# `config.plugins` by id from the profile patch.
+- insert:
+    - id: preset-minimal
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: minimal
+        order: 4
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: You are a helpful software engineer assistant.
+              complete: true
+              includeRuntimeContext: false
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: false
+              readImage: true
+              write: false
+              edit: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+          - id: persistent-shell
+            name: cordis:group
+            group: true
+            isolate:
+              terminals: true
+            config:
+              - id: pty
+                name: '@deepseek-ai/dsh-terminal'
+              - id: terminal-bash
+                name: '@deepseek-ai/dsh-terminal-bash'
+                disabled: !!js process.platform === 'win32'
+                config:
+                  timeoutMs: 300000
+              - id: persistent-bash
+                name: '@deepseek-ai/dsh-tool-bash-persistent'
+                disabled: !!js process.platform === 'win32'
+                config:
+                  timeoutMs: 300000
+                  description: |-
+                    Run commands in a bash shell
+                    * When invoking this tool, the contents of the "command" parameter does NOT need to be XML-escaped.
+                    * Network access depends on the task environment. Prefer configured mirrors/proxies when they are available.
+                    * State is persistent across command calls and discussions with the user.
+                    * To inspect a particular line range of a file, e.g. lines 10-25, try 'sed -n 10,25p /path/to/the/file'.
+                    * Please avoid commands that may produce a very large amount of output.
+                    * Please run long lived commands in the background, e.g. 'sleep 10 &' or start a server in the background.
+              - id: terminal-pwsh
+```
+
+## 5. 页面注册参照（dsh-plugin-manager）
+{
+  "name": "@deepseek-ai/dsh-plugin-manager",
+  "description": "Current-profile plugin and bundle management shared by dsh CLI, Web and agent tools",
+  "version": "0.3.0-rc.1",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "packages/boot/plugin-manager"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./types": {
+      "types": "./lib/types/types.d.ts",
+      "default": "./lib/types/types.js"
+    },
+    "./catalog": {
