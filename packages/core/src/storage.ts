@@ -7,6 +7,7 @@ export class DuplicateIdError extends Error {
 }
 
 export interface Storage {
+  dir: string;
   loadOntology(): Promise<OntologyDef | null>;
   saveOntology(def: OntologyDef): Promise<void>;
   appendInstance(type: string, id: string, props: Record<string, unknown>): Promise<void>;
@@ -30,6 +31,7 @@ export async function openStorage(dir: string): Promise<Storage> {
     }
   };
   return {
+    dir,
     async loadOntology() {
       if (!ontologyLoaded) {
         try { ontology = JSON.parse(await readFile(join(dir, 'ontology.json'), 'utf8')); } catch { ontology = null; }
