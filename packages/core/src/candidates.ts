@@ -16,6 +16,7 @@ export interface Candidate {
 export class StateError extends Error { constructor(m: string) { super(m); this.name = 'StateError'; } }
 export class PermissionError extends Error { constructor(m: string) { super(m); this.name = 'PermissionError'; } }
 export class ValidationError extends Error { constructor(m: string) { super(m); this.name = 'ValidationError'; } }
+export class IdempotencyError extends Error { constructor(m: string) { super(m); this.name = 'IdempotencyError'; } }
 
 export interface ProposeInput { action: string; params: Record<string, unknown>; evidence: { ref: string; note?: string }[]; reasoning: string; level: ConsequenceLevel; sourceKey?: string; }
 export interface CandidateQueue {
@@ -28,6 +29,8 @@ export interface CandidateQueue {
   fail(id: string, error: string): Promise<void>;
   dispose(id: string, note: string): Promise<void>;
   list(): Promise<Candidate[]>;
+  expireOverdue(now?: number): Promise<number>;
+  isExecuted(idempotencyKey: string): Promise<boolean>;
 }
 
 const DEFAULT_TTL = 24 * 60 * 60 * 1000;
@@ -39,6 +42,7 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
   const file = () => join(dir, 'candidates.jsonl');
   let initialized: Promise<void> | null = null;
   const map = new Map<string, Candidate>();
+  const execKeys = new Set<string>();
   const ensure = async () => {
     if (initialized) return initialized;
     initialized = (async () => {
@@ -47,7 +51,7 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
         const content = await readFile(file(), 'utf8');
         for (const line of content.split('\n')) {
           if (!line.trim()) continue;
-          try { const r = JSON.parse(line) as { id: string; c: Candidate }; map.set(r.id, r.c); } catch { /* skip */ }
+          try { const r = JSON.parse(line) as { id: string; c: Candidate }; map.set(r.id, r.c); if (r.c.execution?.idempotencyKey) execKeys.add(r.c.execution.idempotencyKey); } catch { /* skip */ }
         }
       } catch { /* no file yet */ }
     })();
@@ -102,7 +106,10 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
     async succeed(id, changes, idempotencyKey) {
       const c = await get(id);
       if (c.status !== 'executing') throw new StateError(`cannot succeed from ${c.status}`);
+      if (c.level === 'external-effect' && !idempotencyKey) throw new ValidationError('external-effect succeed requires idempotencyKey');
+      if (idempotencyKey && execKeys.has(idempotencyKey)) throw new IdempotencyError(`already executed: ${idempotencyKey}`);
       await mutate(id, x => { x.status = 'succeeded'; x.execution = { changes, idempotencyKey, at: now() }; });
+      if (idempotencyKey) execKeys.add(idempotencyKey);
     },
     async fail(id, error) {
       const c = await get(id);
@@ -115,5 +122,18 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
       await mutate(id, x => { x.status = 'disposed'; x.decisions.push({ kind: 'dispose', actor: '', reason: note, at: now() }); });
     },
     async list() { await ensure(); return [...map.values()]; },
+    async expireOverdue(nowTs) {
+      await ensure();
+      const t = nowTs ?? Date.now();
+      let n = 0;
+      for (const c of [...map.values()]) {
+        if (c.status === 'pending' && t >= c.createdAt + c.ttlMs) {
+          await mutate(c.id, x => { x.status = 'expired'; x.nooneAvailable = true; });
+          n++;
+        }
+      }
+      return n;
+    },
+    async isExecuted(key) { await ensure(); return execKeys.has(key); },
   };
 }
