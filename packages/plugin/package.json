@@ -34,5 +34,12 @@
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@types/node": "^26.6.12"
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }

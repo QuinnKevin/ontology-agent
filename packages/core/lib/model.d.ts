@@ -1,0 +1,56 @@
+export type PropertyType = 'text' | 'number' | 'money' | 'date' | 'reference';
+export interface PropertyDef {
+    name: string;
+    type: PropertyType;
+    required: boolean;
+    refType?: string;
+}
+export interface ObjectTypeDef {
+    name: string;
+    properties: PropertyDef[];
+}
+export interface LinkDef {
+    name: string;
+    from: string;
+    to: string;
+    cardinality: '1:1' | '1:N' | 'N:M';
+}
+export type ConsequenceLevel = 'read' | 'internal-write' | 'external-effect';
+export interface FieldRef {
+    source: 'param' | 'instance';
+    paramName?: string;
+    type?: string;
+    id?: string;
+    prop?: string;
+}
+export type CheckDef = {
+    kind: 'equals';
+    left: FieldRef;
+    right: FieldRef;
+} | {
+    kind: 'in-range';
+    field: FieldRef;
+    min?: number;
+    max?: number;
+};
+export interface ParamDef {
+    name: string;
+    type: PropertyType;
+    required: boolean;
+}
+export interface ActionDef {
+    name: string;
+    objectType: string;
+    params: ParamDef[];
+    checks: CheckDef[];
+    level: ConsequenceLevel;
+    functions: string[];
+}
+export interface OntologyDef {
+    objects: ObjectTypeDef[];
+    links: LinkDef[];
+    actions: ActionDef[];
+}
+export declare function validateOntology(def: OntologyDef): {
+    errors: string[];
+};
