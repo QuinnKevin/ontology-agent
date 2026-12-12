@@ -98,7 +98,28 @@ export function apply(ctx, config) {
       render: (args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
     },
       execute: async (args, exec) => {
-        const ids = await svc.proposeDefinitions(args.entries ?? []);
+        const entries = args.entries ?? [];
+        for (const e of entries) {
+          const c = e.content ?? {};
+          if (e.kind === 'action') {
+            if (typeof c.name !== 'string' || typeof c.objectType !== 'string' || !Array.isArray(c.params) || !Array.isArray(c.checks) || !['read', 'internal-write', 'external-effect'].includes(c.level) || !Array.isArray(c.functions)) {
+              throw new Error(`action 条目 ${e.id} 字段错误: 必须为 { name, objectType, params: [], checks: [], level, functions: [] }; 收到 ${JSON.stringify(c)}`);
+            }
+          } else if (e.kind === 'object') {
+            if (typeof c.name !== 'string' || !Array.isArray(c.properties)) {
+              throw new Error(`object 条目 ${e.id} 字段错误: 必须为 { name, properties: [{ name, type, required }] }; 收到 ${JSON.stringify(c)}`);
+            }
+          } else if (e.kind === 'link') {
+            if (typeof c.name !== 'string' || typeof c.from !== 'string' || typeof c.to !== 'string' || !['1:1', '1:N', 'N:M'].includes(c.cardinality)) {
+              throw new Error(`link 条目 ${e.id} 字段错误: 必须为 { name, from, to, cardinality }; 收到 ${JSON.stringify(c)}`);
+            }
+          } else if (e.kind === 'property') {
+            if (typeof c.object !== 'string' || typeof c.property?.name !== 'string') {
+              throw new Error(`property 条目 ${e.id} 字段错误: 必须为 { object, property: { name, type, required } }; 收到 ${JSON.stringify(c)}`);
+            }
+          }
+        }
+        const ids = await svc.proposeDefinitions(entries);
         const agent = exec.agent ?? currentAgent;
         if (!agent) return { proposed_ids: ids, outcome: 'unavailable' };
         const outcome = await ctx.approval.request({
