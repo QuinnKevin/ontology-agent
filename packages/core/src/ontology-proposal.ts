@@ -3,7 +3,8 @@ import { validateOntology, type OntologyDef, type ObjectTypeDef, type PropertyDe
 export type ProposalKind = 'object' | 'property' | 'link' | 'action';
 export interface ProposalEntry { id: string; kind: ProposalKind; content: unknown; evidence?: string; status?: 'pending'|'accepted'|'modified'|'rejected'; modifiedContent?: unknown; reason?: string; }
 export interface ReviewDecision { id: string; decision: 'accept' | 'reject'; modifiedContent?: unknown; reason?: string; }
-export interface ReviewResult { applied: OntologyDef; errors: string[]; }
+export interface ReviewChange { id: string; decision: 'accept' | 'reject'; before?: unknown; after?: unknown; }
+export interface ReviewResult { applied: OntologyDef; errors: string[]; reviewed: ProposalEntry[]; changes: ReviewChange[]; }
 
 export function reviewProposal(entries: ProposalEntry[], decisions: ReviewDecision[], current?: OntologyDef): ReviewResult {
   const errors: string[] = [];
@@ -28,25 +29,52 @@ export function reviewProposal(entries: ProposalEntry[], decisions: ReviewDecisi
     const found = applied.objects.find(o => o.name === name);
     if (found) found.properties = properties; else applied.objects.push({ name, properties });
   };
+  const mergeProperty = (p: { object: string; property: PropertyDef }) => {
+    const obj = applied.objects.find(o => o.name === p.object);
+    if (obj) {
+      const i = obj.properties.findIndex(x => x.name === p.property.name);
+      if (i >= 0) obj.properties[i] = p.property; else obj.properties.push(p.property);
+    } else {
+      applied.objects.push({ name: p.object, properties: [p.property] });
+    }
+  };
+  const changes: ReviewChange[] = [];
+  const seenNames = new Set<string>();
   for (const e of byId.values()) {
     if (e.status !== 'accepted' && e.status !== 'modified') continue;
     const content = (e.status === 'modified' ? e.modifiedContent : e.content) as unknown as Record<string, unknown>;
+    const beforeOf = (kind: string, name: string) => {
+      if (kind === 'object') return applied.objects.find(o => o.name === name);
+      if (kind === 'link') return applied.links.find(x => x.name === name);
+      if (kind === 'action') return applied.actions.find(x => x.name === name);
+      return undefined;
+    };
     if (e.kind === 'object') {
       const o = content as unknown as ObjectTypeDef;
+      if (seenNames.has(o.name)) { errors.push(`duplicate-object: ${o.name}`); continue; }
+      seenNames.add(o.name);
+      changes.push({ id: e.id, decision: 'accept', before: e.status === 'modified' ? e.content : beforeOf('object', o.name), after: o });
       upsertObject(o.name, [...(o.properties ?? [])]);
     } else if (e.kind === 'property') {
       const p = content as unknown as { object: string; property: PropertyDef };
-      upsertObject(p.object, [p.property]);
+      changes.push({ id: e.id, decision: 'accept', before: applied.objects.find(o => o.name === p.object)?.properties.find(x => x.name === p.property.name), after: p.property });
+      mergeProperty(p);
     } else if (e.kind === 'link') {
       const l = content as unknown as LinkDef;
+      changes.push({ id: e.id, decision: 'accept', before: beforeOf('link', l.name), after: l });
       const i = applied.links.findIndex(x => x.name === l.name);
       if (i >= 0) applied.links[i] = l; else applied.links.push(l);
     } else if (e.kind === 'action') {
       const a = content as unknown as ActionDef;
+      changes.push({ id: e.id, decision: 'accept', before: beforeOf('action', a.name), after: a });
       const i = applied.actions.findIndex(x => x.name === a.name);
       if (i >= 0) applied.actions[i] = a; else applied.actions.push(a);
     }
   }
-  errors.push(...validateOntology(applied).errors);
-  return { applied, errors };
+  const valErrors = validateOntology(applied).errors;
+  const allErrors = [...errors, ...valErrors];
+  if (allErrors.length > 0) {
+    return { applied: { objects: (current?.objects ?? []).map(o => ({ ...o, properties: [...o.properties] })), links: [...(current?.links ?? [])], actions: [...(current?.actions ?? [])] }, errors: allErrors, reviewed: [...byId.values()], changes: [] };
+  }
+  return { applied, errors, reviewed: [...byId.values()], changes };
 }
