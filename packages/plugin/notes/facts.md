@@ -11,7 +11,7 @@
 - 消费: `get(name, strict?)` 读取；或 `inject: ['ontology']` 注入（类型经 declare module 增强，未增强时按 any）。
 ## 3. 工具测试套件
 - Ruling: dsh-tool-testkit 未随安装发布（仅 tool-bash 的 devDependencies），不可用。工具测试改为：把每个工具的 execute 抽为纯函数（入参 args+service，出结果），用 node:test 单测；defineTool 包装层的正确性以安装激活+会话实测为准。
-## 4. shipped preset 基础清单（minimal.patch.yml）
+## 4. shipped preset 基础清单（minimal.patch.yml 全文，78 行）
 ```yaml
 # Agent preset minimal: one `@deepseek-ai/dsh-agent-preset` declaration inserted
 # after the web patch. Edits saved from the Web editor override this row's
@@ -73,6 +73,24 @@
                     * Please avoid commands that may produce a very large amount of output.
                     * Please run long lived commands in the background, e.g. 'sleep 10 &' or start a server in the background.
               - id: terminal-pwsh
+                name: '@deepseek-ai/dsh-terminal-bash'
+                disabled: !!js process.platform !== 'win32'
+                config:
+                  shellDialect: pwsh
+                  timeoutMs: 300000
+              - id: persistent-pwsh
+                name: '@deepseek-ai/dsh-tool-pwsh-persistent'
+                disabled: !!js process.platform !== 'win32'
+                config:
+                  timeoutMs: 300000
+                  description: |-
+                    Run commands in a PowerShell shell
+                    * When invoking this tool, the contents of the "command" parameter does NOT need to be XML-escaped.
+                    * You don't have access to the internet via this tool.
+                    * State is persistent across command calls and discussions with the user.
+                    * Use native Windows paths (C:\...) and $env:NAME variables; this is PowerShell, not bash.
+                    * Please avoid commands that may produce a very large amount of output.
+                    * Please run long lived commands in the background, e.g. 'Start-Job' or start a server with Start-Process.
 ```
 
 ## 5. 页面注册参照（dsh-plugin-manager）
