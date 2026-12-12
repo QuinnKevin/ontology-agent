@@ -60,9 +60,14 @@ export function apply(ctx, config) {
       schema: { type: 'object', additionalProperties: true },
       render: (args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
     },
-      execute: async (args) => {
+      execute: async (args, exec) => {
         const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
-        return askApprove(id, args.action, args.params ?? {}, args.reasoning ?? '', args.evidence ?? []);
+        const agent = exec.agent ?? currentAgent;
+        if (!agent) return { candidate_id: id, outcome: 'unavailable', status: 'pending', note: '无可用会话代理,候选保持待确认' };
+        const outcome = await ctx.approval.ask({ agent, toolName: 'ontology_submit_candidate', reason: `候选 ${id}: 动作 ${args.action},参数 ${JSON.stringify(args.params ?? {})},理由 ${args.reasoning ?? ''},依据 ${(args.evidence ?? []).length} 条。请批准或拒绝。` });
+        const approved = await applyApproval(svc, id, role, outcome);
+        if (approved.status === 'approved') { const executed = await svc.executeCandidate(id); return { ...approved, execution: executed.status, changes: executed.changes }; }
+        return approved;
       },
     })),
     ctx.tools.register(defineTool({
@@ -85,11 +90,12 @@ export function apply(ctx, config) {
       schema: { type: 'object', additionalProperties: true },
       render: (args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
     },
-      execute: async (args) => {
+      execute: async (args, exec) => {
         const ids = await svc.proposeDefinitions(args.entries ?? []);
-        if (!currentAgent) return { proposed_ids: ids, outcome: 'unavailable' };
+        const agent = exec.agent ?? currentAgent;
+        if (!agent) return { proposed_ids: ids, outcome: 'unavailable' };
         const outcome = await ctx.approval.ask({
-          agent: currentAgent, toolName: 'ontology_propose_definition',
+          agent, toolName: 'ontology_propose_definition',
           reason: `本体定义候选 ${ids.length} 条: ${JSON.stringify((args.entries ?? []).map(e => ({ id: e.id, kind: e.kind })))}。请批准或拒绝。`,
         });
         if (outcome === 'allowed-once') { const r = await svc.reviewDefinitions((args.entries ?? []).map(e => ({ id: e.id, decision: 'accept' })), role); return { proposed_ids: ids, outcome, errors: r.errors }; }
