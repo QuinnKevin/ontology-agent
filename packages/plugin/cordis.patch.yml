@@ -1,0 +1,4 @@
+- insert:
+    - id: agent-platform-host
+      name: '@agent-platform/plugin'
+      config: {}

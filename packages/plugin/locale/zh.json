@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "本体 Agent 平台",
+    "description": "在 DeepSeek Harness 内提供企业本体、候选提议与人工确认能力。",
+    "detail": "docs/DETAIL.md"
+  }
+}
