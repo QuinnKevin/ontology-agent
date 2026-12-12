@@ -20,7 +20,7 @@ export function apply(ctx, config) {
 
   const askApprove = async (id, action, params, reasoning, evidence) => {
     if (!currentAgent) return { outcome: 'unavailable', status: 'pending', candidate_id: id };
-    const outcome = await ctx.approval.ask({
+    const outcome = await ctx.approval.request({
       agent: currentAgent, toolName: 'ontology_submit_candidate',
       reason: `候选 ${id}: 动作 ${action},参数 ${JSON.stringify(params)},理由 ${reasoning},依据 ${evidence.length} 条。请批准或拒绝。`,
     });
@@ -64,7 +64,7 @@ export function apply(ctx, config) {
         const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
         const agent = exec.agent ?? currentAgent;
         if (!agent) return { candidate_id: id, outcome: 'unavailable', status: 'pending', note: '无可用会话代理,候选保持待确认' };
-        const outcome = await ctx.approval.ask({ agent, toolName: 'ontology_submit_candidate', reason: `候选 ${id}: 动作 ${args.action},参数 ${JSON.stringify(args.params ?? {})},理由 ${args.reasoning ?? ''},依据 ${(args.evidence ?? []).length} 条。请批准或拒绝。` });
+        const outcome = await ctx.approval.request({ agent, toolName: 'ontology_submit_candidate', reason: `候选 ${id}: 动作 ${args.action},参数 ${JSON.stringify(args.params ?? {})},理由 ${args.reasoning ?? ''},依据 ${(args.evidence ?? []).length} 条。请批准或拒绝。` });
         const approved = await applyApproval(svc, id, role, outcome);
         if (approved.status === 'approved') { const executed = await svc.executeCandidate(id); return { ...approved, execution: executed.status, changes: executed.changes }; }
         return approved;
@@ -94,7 +94,7 @@ export function apply(ctx, config) {
         const ids = await svc.proposeDefinitions(args.entries ?? []);
         const agent = exec.agent ?? currentAgent;
         if (!agent) return { proposed_ids: ids, outcome: 'unavailable' };
-        const outcome = await ctx.approval.ask({
+        const outcome = await ctx.approval.request({
           agent, toolName: 'ontology_propose_definition',
           reason: `本体定义候选 ${ids.length} 条: ${JSON.stringify((args.entries ?? []).map(e => ({ id: e.id, kind: e.kind })))}。请批准或拒绝。`,
         });
