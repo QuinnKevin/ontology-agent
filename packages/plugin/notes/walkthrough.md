@@ -21,3 +21,12 @@
 - update-instance 执行函数未实现（演示只用 create-instance）
 - 数据接入面板、审计查询界面后置
 - 多角色: 工具以 Config.role 单角色执行；界面切换角色后置
+
+## 走查结果(2026-12-13,用户 GUI 实操完成)
+- ✅ 预设「本体演示」出现在新建会话列表并正常开场
+- ✅ agent 调用本体工具(查询/提交候选/提交定义/读取定义/列候选)全部可用
+- ✅ 本体定义闭环: agent 提议 kefu/baojia/create-quotation → 用户批准 → 生效(经 read_definition 核验)
+- ✅ 候选闭环: agent 提交 create-quotation 候选 → 用户批准 → 系统自动执行 → baojia 实例 amount=100.00 可查询
+- ✅ 审批提示正常弹出(用户点击批准); 驳回路径待补测
+- 未验证: 审计三层界面展示(数据层已有单测); 无依据候选拒绝(引擎强制,插件层依赖引擎)
+- 修复过程中记录的关键缺陷: render 必填、approval 方法名 request、exec.agent 取会话、Config.roles 需配置、定义条目需预校验、工具描述需写明 content 字段规范
