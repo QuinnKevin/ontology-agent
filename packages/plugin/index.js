@@ -24,7 +24,12 @@ export function apply(ctx, config) {
       agent: currentAgent, toolName: 'ontology_submit_candidate',
       reason: `候选 ${id}: 动作 ${action},参数 ${JSON.stringify(params)},理由 ${reasoning},依据 ${evidence.length} 条。请批准或拒绝。`,
     });
-    return applyApproval(svc, id, role, outcome);
+    const approved = await applyApproval(svc, id, role, outcome);
+    if (approved.status === 'approved') {
+      const executed = await svc.executeCandidate(id);
+      return { ...approved, execution: executed.status, changes: executed.changes };
+    }
+    return approved;
   };
 
   const disposers = [
