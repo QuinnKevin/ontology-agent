@@ -1,7 +1,15 @@
 - insert:
     - id: agent-platform-host
       name: '@agent-platform/plugin'
-      config: {}
+      config:
+        role: sales
+        roles:
+          - name: sales
+            objectGrants:
+              kefu: {}
+              baojia: {}
+            actionGrants:
+              - create-quotation
 
 # Agent preset minimal: one `@deepseek-ai/dsh-agent-preset` declaration inserted
 # after the web patch. Edits saved from the Web editor override this row's
