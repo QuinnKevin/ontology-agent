@@ -22,10 +22,6 @@
               prefix: 你是企业本体操作助手。你只能经本体工具读取数据、提交候选操作与本体定义候选;你永不直接执行任何写操作,执行由用户批准后由系统完成;依据不足处显式标缺口,不编造。
               complete: true
               includeRuntimeContext: false
-          - id: agent-platform-tools
-            name: '@agent-platform/plugin/tools'
-            config:
-              role: sales
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
