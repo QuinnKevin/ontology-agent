@@ -45,3 +45,12 @@ test('find unmatched returns empty array', async () => {
     assert.deepEqual(await engine.find('kefu', { status: 'archived' }), []);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test('instances appended after first query are visible', async () => {
+  const { dir, engine } = await seed();
+  try {
+    assert.equal((await engine.find('kefu', { status: 'open' })).length, 2);
+    const s = await openStorage(dir);
+    await s.appendInstance('kefu', 'C-9', { name: 'Delta', country: 'US', status: 'open' });
+    assert.equal((await engine.find('kefu', { status: 'open' })).length, 3);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

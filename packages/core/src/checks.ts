@@ -15,9 +15,12 @@ export async function runChecks(checks: CheckDef[], params: Record<string, unkno
     if (c.kind === 'equals') {
       const left = await resolve(c.left, params, engine);
       const right = await resolve(c.right, params, engine);
+      if (left === undefined || right === undefined || left === null || right === null) { differences.push({ rule: 'equals', expected: 'value present', actual: 'missing' }); continue; }
       if (String(left) !== String(right)) differences.push({ rule: 'equals', expected: right, actual: left });
     } else if (c.kind === 'in-range') {
-      const v = Number(await resolve(c.field, params, engine));
+      const raw = await resolve(c.field, params, engine);
+      const v = Number(raw);
+      if (raw === undefined || raw === null || Number.isNaN(v)) { differences.push({ rule: 'in-range', expected: 'value present', actual: 'missing' }); continue; }
       if (c.min !== undefined && v < c.min) differences.push({ rule: 'in-range', expected: `>= ${c.min}`, actual: v });
       if (c.max !== undefined && v > c.max) differences.push({ rule: 'in-range', expected: `<= ${c.max}`, actual: v });
     }

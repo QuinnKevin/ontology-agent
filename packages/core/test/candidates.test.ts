@@ -82,3 +82,45 @@ test('fail then dispose closes the loop', async () => {
     assert.equal((await q.list())[0].status, 'disposed');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test('approve rejects candidate with no evidence', async () => {
+  const { dir, q } = await seed();
+  try {
+    const id = await q.propose({ ...input, evidence: [] });
+    await assert.rejects(() => q.approve(id, 'alice'), ValidationError);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('propose runs injected validation and blocks on failure', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'core-candv-'));
+  const q = createCandidateQueue(await openStorage(dir), {
+    validate: async (action, params) => ({ passed: String(params.amount) === '1000.00', differences: [{ rule: 'equals', expected: '1000.00', actual: String(params.amount) }] }),
+  });
+  try {
+    await assert.rejects(() => q.propose({ ...input, params: { amount: '900.00' } }), ValidationError);
+    const ok = await q.propose({ ...input, params: { amount: '1000.00' } });
+    assert.ok(ok);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('revoke without permission throws PermissionError', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'core-candv2-'));
+  const q = createCandidateQueue(await openStorage(dir), { canApprove: () => true, canRevoke: () => false });
+  try {
+    const id = await q.propose(input);
+    await q.approve(id, 'alice');
+    await assert.rejects(() => q.revoke(id, 'alice', 'wrong'), PermissionError);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('concurrent double approve: one wins, one gets StateError', async () => {
+  const { dir, q } = await seed();
+  try {
+    const id = await q.propose(input);
+    const results = await Promise.allSettled([q.approve(id, 'alice'), q.approve(id, 'bob')]);
+    const ok = results.filter(r => r.status === 'fulfilled').length;
+    const failed = results.filter(r => r.status === 'rejected' && (r as PromiseRejectedResult).reason instanceof StateError).length;
+    assert.equal(ok, 1);
+    assert.equal(failed, 1);
+    assert.equal((await q.list())[0].decisions.filter(d => d.kind === 'approve').length, 1);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

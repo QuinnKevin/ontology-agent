@@ -35,9 +35,11 @@ export interface CandidateQueue {
 
 const DEFAULT_TTL = 24 * 60 * 60 * 1000;
 
-export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; canApprove?: (actor: string, action: string) => boolean } = {}): CandidateQueue {
+export interface ValidationGate { passed: boolean; differences: { rule: string; expected: unknown; actual: unknown }[]; }
+export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; canApprove?: (actor: string, action: string) => boolean; canRevoke?: (actor: string, action: string) => boolean; validate?: (action: string, params: Record<string, unknown>) => Promise<ValidationGate> } = {}): CandidateQueue {
   const ttlMs = opts.ttlMs ?? DEFAULT_TTL;
   const canApprove = opts.canApprove ?? (() => true);
+  const canRevoke = opts.canRevoke ?? canApprove;
   const dir = storage.dir;
   const file = () => join(dir, 'candidates.jsonl');
   let initialized: Promise<void> | null = null;
@@ -59,7 +61,8 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
   };
   const persist = async (c: Candidate) => { map.set(c.id, c); await appendFile(file(), JSON.stringify({ id: c.id, c }) + '\n'); };
   const get = async (id: string) => { await ensure(); const c = map.get(id); if (!c) throw new StateError(`candidate not found: ${id}`); return c; };
-  const mutate = async (id: string, fn: (c: Candidate) => void) => { await ensure(); const c = map.get(id); if (!c) throw new StateError(`candidate not found: ${id}`); const copy = JSON.parse(JSON.stringify(c)) as Candidate; fn(copy); await persist(copy); return copy; };
+  const locks = new Map<string, Promise<unknown>>();
+  const mutate = async (id: string, fn: (c: Candidate) => void) => { await ensure(); const prev = locks.get(id) ?? Promise.resolve(); let release!: () => void; const gate = new Promise<void>(r => { release = r; }); locks.set(id, prev.then(() => gate)); await prev; try { const c = map.get(id); if (!c) throw new StateError(`candidate not found: ${id}`); const copy = JSON.parse(JSON.stringify(c)) as Candidate; fn(copy); await persist(copy); return copy; } finally { release(); } };
   const now = () => new Date().toISOString();
   return {
     async propose(input) {
@@ -72,6 +75,10 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
           }
         }
       }
+      if (opts.validate) {
+        const r = await opts.validate(input.action, input.params);
+        if (!r.passed) throw new ValidationError(`validation failed: ${JSON.stringify(r.differences)}`);
+      }
       const id = randomUUID();
       await persist({
         id, action: input.action, params: input.params, evidence: input.evidence, reasoning: input.reasoning,
@@ -81,10 +88,12 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
       return id;
     },
     async approve(id, actor) {
-      const c = await get(id);
-      if (c.status !== 'pending') throw new StateError(`cannot approve from ${c.status}`);
-      if (!canApprove(actor, c.action)) throw new PermissionError(`actor ${actor} cannot approve ${c.action}`);
-      await mutate(id, x => { x.status = 'approved'; x.decisions.push({ kind: 'approve', actor, at: now() }); });
+      await mutate(id, c => {
+        if (c.status !== 'pending') throw new StateError(`cannot approve from ${c.status}`);
+        if (c.evidence.length === 0) throw new ValidationError('candidate has no evidence');
+        if (!canApprove(actor, c.action)) throw new PermissionError(`actor ${actor} cannot approve ${c.action}`);
+        c.status = 'approved'; c.decisions.push({ kind: 'approve', actor, at: now() });
+      });
     },
     async reject(id, actor, reason) {
       const c = await get(id);
@@ -93,10 +102,12 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
       await mutate(id, x => { x.status = 'rejected'; x.decisions.push({ kind: 'reject', actor, reason, at: now() }); });
     },
     async revoke(id, actor, reason) {
-      const c = await get(id);
-      if (c.status !== 'approved') throw new StateError(`cannot revoke from ${c.status}`);
-      if (!reason.trim()) throw new ValidationError('revoke requires a reason');
-      await mutate(id, x => { x.status = 'revoked'; x.decisions.push({ kind: 'revoke', actor, reason, at: now() }); });
+      await mutate(id, c => {
+        if (c.status !== 'approved') throw new StateError(`cannot revoke from ${c.status}`);
+        if (!reason.trim()) throw new ValidationError('revoke requires a reason');
+        if (!canRevoke(actor, c.action)) throw new PermissionError(`actor ${actor} cannot revoke ${c.action}`);
+        c.status = 'revoked'; c.decisions.push({ kind: 'revoke', actor, reason, at: now() });
+      });
     },
     async markExecuting(id) {
       const c = await get(id);

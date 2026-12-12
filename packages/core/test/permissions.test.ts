@@ -37,3 +37,7 @@ test('canApprove follows action grants, same API for agent and human', () => {
   // agent 以同一角色名调用同一 API：结果一致
   assert.equal(perms.canApprove('finance', 'shoukuan-hexiao'), perms.canApprove('finance', 'shoukuan-hexiao'));
 });
+test('same-key query does not override row filter (AND semantics)', () => {
+  const merged = perms.effectiveFilter('finance', 'kefu', { owner: 'sales-B' });
+  assert.deepEqual(merged, { owner: { in: ['sales-A', 'sales-B'] } });
+});

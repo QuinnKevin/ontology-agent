@@ -18,7 +18,14 @@ export function createPermissions(roles: RoleDef[]): Permissions {
       const r = byName.get(role);
       const grant = r?.objectGrants[type];
       if (!grant) return null;
-      return { ...(grant.rowFilter ?? {}), ...(query ?? {}) };
+      const merged: Filter = { ...(grant.rowFilter ?? {}) };
+      for (const [k, v] of Object.entries(query ?? {})) {
+        const rowVal = merged[k];
+        if (rowVal === undefined) { merged[k] = v; continue; }
+        if (typeof v === 'object' && v !== null && 'in' in v) { merged[k] = v; continue; }
+        merged[k] = { in: [rowVal as string | number, v as string | number] };
+      }
+      return merged;
     },
     visibleProps(role, type) {
       const r = byName.get(role);
