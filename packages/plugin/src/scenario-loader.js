@@ -190,7 +190,7 @@ export async function importSource(sourceDir, storage, def, spec = DEMO_SPEC) {
     try { csv = await readFile(join(sourceDir, 'data', specEntry.file), 'utf8'); } catch { errors.push({ file: specEntry.file, reason: '文件缺失' }); continue; }
     const header = parseHeader(csv);
     const obj = (def?.objects ?? []).find(o => o.name === specEntry.objectType) ?? findObjectByColumns(def, header, specEntry.idColumn);
-    if (!obj) { errors.push({ file: specEntry.file, reason: '未找到与列结构匹配的对象(请先批准本体定义)' }); continue; }
+    if (!obj) { errors.push({ file: specEntry.file, reason: `未找到与列结构匹配的对象:该表列为 ${header.filter(h => h && h !== specEntry.idColumn).join('、')};请核对对象属性名与源表列名逐字一致` }); continue; }
     const mapping = {};
     for (const h of header) if (h && h !== specEntry.idColumn) mapping[h] = h;
     const result = await importCsv(csv, mapping, storage, obj.name, def, specEntry.idColumn);

@@ -154,11 +154,11 @@ export class OntologyService {
       let csv = '';
       try { csv = await readFile(join(sourceDir, 'data', specEntry.file), 'utf8'); } catch { errors.push({ file: specEntry.file, reason: '文件缺失' }); continue; }
       const obj = (def?.objects ?? []).find(o => o.name === specEntry.objectType) ?? findObjectByColumns(def, parseHeader(csv), specEntry.idColumn);
-      if (!obj) errors.push({ file: specEntry.file, reason: '未找到与列结构匹配的对象(请先批准本体定义)' });
+      if (!obj) errors.push({ file: specEntry.file, reason: `未找到与列结构匹配的对象:该表列为 ${parseHeader(csv).filter(h => h && h !== specEntry.idColumn).join('、')};请核对对象属性名与源表列名逐字一致` });
     }
     if (errors.length > 0) return { outcome: 'failed', imports: [], errors };
     const r = await importSource(sourceDir, this.storage, def, spec);
-    if (r.errors.length > 0) return { outcome: 'failed', imports: r.imports, errors: r.errors };
+    if (r.errors.length > 0) { await this.resetData(); return { outcome: 'failed', imports: r.imports, errors: r.errors }; }
     return { outcome: 'loaded', imports: r.imports, errors: [] };
   }
   async propose(input) {

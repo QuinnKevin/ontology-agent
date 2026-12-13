@@ -147,7 +147,7 @@ export function apply(ctx, config) {
             if (outcome0 !== 'allowed-once') return { mode: 'import', imports: [], errors: [], ids: [], outcome: outcome0 };
             await svc.resetData();
             const r0 = await svc.importScenario(scenarioDir + '/demo-data');
-            if (r0.outcome === 'failed') { await svc.resetAll(); return { mode: 'import', imports: r0.imports, errors: r0.errors, ids: [], outcome: 'failed', cleared: true }; }
+            if (r0.outcome === 'failed') { return { mode: 'import', imports: r0.imports, errors: r0.errors, ids: [], outcome: 'failed', cleared: true }; }
             return { mode: 'import', imports: r0.imports, errors: [], ids: [], outcome: 'allowed-once', cleared: true };
           }
           const r = await svc.loadScenario(scenarioDir);
