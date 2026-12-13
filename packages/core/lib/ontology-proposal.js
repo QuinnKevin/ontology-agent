@@ -1,4 +1,48 @@
 import { validateOntology } from './model.js';
+/** 动作定义中的实例字段引用必须存在于目标对象的属性里(生成时用实际字段名,审批时兜底校验并提示可用字段)。 */
+export function validateFieldReferences(applied) {
+    const errors = [];
+    const objects = new Map(applied.objects.map(o => [o.name, o]));
+    const refs = [];
+    for (const a of applied.actions ?? []) {
+        const target = a.objectType;
+        const collect = (r) => {
+            const f = r;
+            if (f?.source === 'instance')
+                refs.push({ action: a.name, target: f.type ?? target, prop: String(f.prop ?? '') });
+        };
+        for (const c of a.checks ?? []) {
+            if (c.kind === 'equals') {
+                collect(c.left);
+                collect(c.right);
+            }
+            else if (c.kind === 'in-range')
+                collect(c.field);
+        }
+        for (const raw of a.functions ?? []) {
+            const f = typeof raw === 'string' ? { fn: raw } : raw;
+            if (f.fn === 'state-transition' && f.field)
+                refs.push({ action: a.name, target: String(f.objectType ?? target), prop: String(f.field) });
+            if (f.fn === 'update-instance') {
+                for (const prop of Object.keys(f.props ?? {}))
+                    refs.push({ action: a.name, target: String(f.objectType ?? target), prop });
+            }
+        }
+        for (const pc of a.preconditions ?? [])
+            refs.push({ action: a.name, target: pc.objectType, prop: pc.field });
+    }
+    for (const r of refs) {
+        const obj = objects.get(r.target);
+        if (!obj) {
+            errors.push(`动作「${r.action}」引用了不存在的对象「${r.target}」`);
+            continue;
+        }
+        if (!obj.properties.some(p => p.name === r.prop)) {
+            errors.push(`动作「${r.action}」在对象「${r.target}」上引用了不存在的字段「${r.prop}」,可用字段:${obj.properties.map(p => p.name).join(',') || '(无)'}`);
+        }
+    }
+    return errors;
+}
 export function reviewProposal(entries, decisions, current) {
     const errors = [];
     const byId = new Map(entries.map(e => [e.id, { ...e }]));
@@ -111,8 +155,9 @@ export function reviewProposal(entries, decisions, current) {
                 applied.actions.push(a);
         }
     }
+    const crossErrors = validateFieldReferences(applied);
     const valErrors = validateOntology(applied).errors;
-    const allErrors = [...errors, ...valErrors];
+    const allErrors = [...errors, ...crossErrors, ...valErrors];
     if (allErrors.length > 0) {
         return { applied: { objects: (current?.objects ?? []).map(o => ({ ...o, properties: [...o.properties] })), links: [...(current?.links ?? [])], actions: [...(current?.actions ?? [])] }, errors: allErrors, reviewed: [...byId.values()], changes: [] };
     }

@@ -2144,7 +2144,6 @@
           "fn": "update-instance",
           "idParam": "payment_id",
           "props": {
-            "status": "已核销",
             "verified": "是"
           }
         },

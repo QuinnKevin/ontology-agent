@@ -27,4 +27,6 @@ export interface ReviewResult {
     reviewed: ProposalEntry[];
     changes: ReviewChange[];
 }
+/** 动作定义中的实例字段引用必须存在于目标对象的属性里(生成时用实际字段名,审批时兜底校验并提示可用字段)。 */
+export declare function validateFieldReferences(applied: OntologyDef): string[];
 export declare function reviewProposal(entries: ProposalEntry[], decisions: ReviewDecision[], current?: OntologyDef): ReviewResult;
