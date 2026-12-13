@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatScenarioLoad, formatSubmit, formatQuery, businessError } from '../src/business-format.js';
+import { formatScenarioLoad, formatSubmit, formatQuery, formatRoleSwitch, businessError } from '../src/business-format.js';
 import { ValidationError } from '@agent-platform/core';
 
 const LOAD_RESULT = {
@@ -54,6 +54,20 @@ test('demo closing query shows settled status in business terms', () => {
   assert.ok(text.includes('查询「订单」'));
   assert.ok(text.includes('状态 已结算'));
   assert.ok(!text.includes('customer_id') && !text.includes('quotation_id'));
+});
+
+test('import mode message lists imported tables in business terms', () => {
+  const text = formatScenarioLoad({ mode: 'import', outcome: 'allowed-once', imports: [{ objectType: 'customer', result: { imported: 9 } }, { objectType: 'order', result: { imported: 11 } }], errors: [], ids: [] });
+  assert.ok(text.includes('演示数据已导入'));
+  assert.ok(text.includes('客户 9 条'));
+  assert.ok(text.includes('订单 11 条'));
+});
+
+test('role switch message states the new identity', () => {
+  const text = formatRoleSwitch({ role: 'finance' });
+  assert.ok(text.includes('已切换为'));
+  assert.ok(text.includes('财务'));
+  assert.ok(!text.includes('finance'));
 });
 
 test('load failure message states data untouched', () => {
