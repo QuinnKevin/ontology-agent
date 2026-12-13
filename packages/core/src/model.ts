@@ -6,11 +6,13 @@ export type ConsequenceLevel = 'read' | 'internal-write' | 'external-effect';
 export interface FieldRef { source: 'param' | 'instance'; paramName?: string; type?: string; id?: string; prop?: string; }
 export type CheckDef = { kind: 'equals'; left: FieldRef; right: FieldRef } | { kind: 'in-range'; field: FieldRef; min?: number; max?: number };
 export interface ParamDef { name: string; type: PropertyType; required: boolean; }
-export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: string[]; }
+export type ActionFunction = 'create-instance' | 'update-instance' | { fn: 'create-instance' | 'update-instance'; objectType?: string; idParam?: string; props?: Record<string, unknown> };
+export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: ActionFunction[]; }
 export interface OntologyDef { objects: ObjectTypeDef[]; links: LinkDef[]; actions: ActionDef[]; }
 
 const VALID_LEVELS: ConsequenceLevel[] = ['read', 'internal-write', 'external-effect'];
 const VALID_PROP_TYPES: PropertyType[] = ['text', 'number', 'money', 'date', 'reference'];
+const VALID_FUNCTIONS = ['create-instance', 'update-instance'];
 
 export function validateOntology(def: OntologyDef): { errors: string[] } {
   const errors: string[] = [];
@@ -35,6 +37,16 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
     actionNames.add(a.name);
     if (!VALID_LEVELS.includes(a.level)) errors.push(`unknown-level: ${a.name}: ${a.level}`);
     if (!seen.has(a.objectType)) errors.push(`action-object-missing: ${a.name}: ${a.objectType}`);
+    for (const f of a.functions) {
+      if (typeof f === 'string') {
+        if (!VALID_FUNCTIONS.includes(f)) errors.push(`invalid-function: ${a.name}: ${f}`);
+        continue;
+      }
+      if (typeof f !== 'object' || f === null || typeof f.fn !== 'string' || !VALID_FUNCTIONS.includes(f.fn)) { errors.push(`invalid-function: ${a.name}: ${JSON.stringify(f)}`); continue; }
+      if (f.objectType !== undefined && !seen.has(f.objectType)) errors.push(`invalid-function: ${a.name}: target object ${f.objectType} missing`);
+      if (f.idParam !== undefined && typeof f.idParam !== 'string') errors.push(`invalid-function: ${a.name}: idParam must be string`);
+      if (f.props !== undefined && (typeof f.props !== 'object' || f.props === null || Array.isArray(f.props))) errors.push(`invalid-function: ${a.name}: props must be object`);
+    }
   }
   return { errors };
 }

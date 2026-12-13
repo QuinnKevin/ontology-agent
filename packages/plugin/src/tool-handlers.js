@@ -1,5 +1,5 @@
 /** 四个 agent 工具的执行函数:纯函数,单测入口。角色由调用方传入。 */
-export const TOOL_NAMES = ['ontology_query', 'ontology_submit_candidate', 'ontology_list_candidates', 'ontology_propose_definition'];
+export const TOOL_NAMES = ['ontology_query', 'ontology_submit_candidate', 'ontology_list_candidates', 'ontology_propose_definition', 'ontology_load_scenario'];
 
 export async function handleQuery(args, svc, role) {
   if (args.instance_id) {

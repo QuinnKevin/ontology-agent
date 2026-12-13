@@ -38,13 +38,19 @@ export interface ParamDef {
     type: PropertyType;
     required: boolean;
 }
+export type ActionFunction = 'create-instance' | 'update-instance' | {
+    fn: 'create-instance' | 'update-instance';
+    objectType?: string;
+    idParam?: string;
+    props?: Record<string, unknown>;
+};
 export interface ActionDef {
     name: string;
     objectType: string;
     params: ParamDef[];
     checks: CheckDef[];
     level: ConsequenceLevel;
-    functions: string[];
+    functions: ActionFunction[];
 }
 export interface OntologyDef {
     objects: ObjectTypeDef[];

@@ -1,6 +1,6 @@
 /** 工具结果与错误的业务化表述(纯函数)。禁止向用户透出 JSON 结构与英文错误串。 */
 
-const LABELS = { amount: '金额', name: '名称', owner: '负责人', country: '国家', customer: '客户' };
+const LABELS = { amount: '金额', name: '名称', owner: '负责人', country: '国家', customer: '客户', order: '订单', invoice: '发票', payment: '收款', inquiry: '询盘', quotation: '报价', status: '状态' };
 const rowText = (r) => {
   const parts = Object.entries(r.props ?? {}).map(([k, v]) => `${LABELS[k] ?? k} ${v}`);
   return parts.length > 0 ? `(${r.id}:${parts.join(',')})` : r.id;
@@ -29,6 +29,10 @@ const changeText = (changes, params) => (changes ?? []).map(ch => {
     const paramsText = Object.entries(params ?? {}).map(([k, v]) => `${LABELS[k] ?? k} ${v}`).join(',');
     return `创建了 ${ch.objectType} 实例 ${ch.id}${paramsText ? `(${paramsText})` : ''}`;
   }
+  if (ch.fn === 'update-instance') {
+    const propsText = Object.entries(ch.props ?? {}).map(([k, v]) => `${LABELS[k] ?? k} ${v}`).join(',');
+    return `更新了${LABELS[ch.objectType] ?? ch.objectType} ${ch.id}${propsText ? `(${propsText})` : ''}`;
+  }
   return `${ch.fn} ${ch.objectType} ${ch.id}`;
 }).join(';');
 
@@ -53,6 +57,17 @@ export function formatDefinitionSubmit(value) {
   const ids = (value?.proposed_ids ?? []).length;
   const errs = value?.errors ?? [];
   return `已提交 ${ids} 条本体定义候选(${outcomeText})。${errs.length > 0 ? `校验问题:${errs.join(';')}` : ''}`;
+}
+
+export function formatScenarioLoad(value) {
+  if (value?.mode === 'reset') return value?.reset_done ? '演示数据已清空,平台回到空状态。' : '清空未完成。';
+  const imports = value?.imports ?? [];
+  const imported = imports.map(i => `${LABELS[i.objectType] ?? i.objectType} ${i.result?.imported ?? 0} 条`).join('、');
+  const errors = value?.errors ?? [];
+  const ids = (value?.ids ?? []).length;
+  const outcomeText = { 'allowed-once': '已批准', rejected: '已驳回', unavailable: '无人应答,候选保留待确认', blocked: '载入未完成', cancelled: '已取消' }[value?.outcome] ?? value?.outcome;
+  const errText = errors.length > 0 ? `载入问题:${errors.map(e => e.reason).join(';')}` : '';
+  return `场景包已载入:导入${imported};已提交本体定义候选 ${ids} 条(${outcomeText})${errText ? ';' + errText : ''}。`;
 }
 
 const detailText = (r) => {
@@ -86,6 +101,7 @@ export function formatAudit(rows) {
 const CODE_MAP = [
   [/no evidence|requires evidence/, '缺少数据依据:该候选没有附数据依据,无法确认。'],
   [/validation failed/, '校验未通过:候选内容与业务规则不一致,已阻止提交,请修正后重试。'],
+  [/instance not found/, '要更新的记录不存在:请先查询确认记录编号后再试。'],
   [/requires a reason|reason required/, '驳回/撤销必须填写原因。'],
   [/no such action/, '本体中没有这个动作,请先提交该动作的定义候选。'],
   [/duplicate-object/, '对象名称重复,请合并或改名后重新提交。'],
@@ -101,6 +117,21 @@ export function businessError(e) {
   if (e?.name === 'PermissionError') return '权限不足:你没有批准该动作的权限,请联系有权限的人处理。';
   if (e?.name === 'StateError') return '操作顺序有误:候选当前状态不允许此操作。';
   if (e?.name === 'IdempotencyError') return '该操作已执行过,不会重复执行。';
+  if (e?.name === 'ValidationError') {
+    const i = msg.indexOf('[');
+    if (i >= 0) {
+      try {
+        const diffs = JSON.parse(msg.slice(i));
+        const parts = diffs.map(d => {
+          if (d.rule === 'equals' && d.expected !== undefined && d.actual !== undefined) return `数值不一致(应为 ${d.expected},实际 ${d.actual})`;
+          if (d.rule === 'equals') return '数值不一致';
+          if (d.rule === 'in-range') return '数值超出允许范围';
+          return '校验未通过';
+        });
+        if (parts.length > 0) return `校验未通过:${parts.join(';')}。已阻止提交,请修正后重试。`;
+      } catch { /* fall through to generic mapping */ }
+    }
+  }
   for (const [re, text] of CODE_MAP) if (re.test(msg)) return text;
   return `操作失败:${msg}`;
 }

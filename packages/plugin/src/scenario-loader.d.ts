@@ -1,0 +1,6 @@
+import type { OntologyDef } from '@agent-platform/core';
+export interface ScenarioSpecEntry { file: string; objectType: string; }
+export const SCENARIO_SPEC: ScenarioSpecEntry[];
+export function validateDefinitionEntries(entries: unknown[]): string[];
+export function buildDefinitionFromEntries(entries: unknown[]): OntologyDef;
+export function loadScenarioFiles(scenarioDir: string, storage: unknown, entries: unknown[]): Promise<{ entries: unknown[]; imports: { objectType: string; result: { imported: number; skipped: { line: number; reason: string }[]; errors: { line: number; reason: string }[] } }[]; errors: { file?: string; line?: number; reason: string }[] }>;

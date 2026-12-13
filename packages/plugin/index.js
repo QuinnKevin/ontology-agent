@@ -2,8 +2,11 @@ import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
 import { handleQuery, handleListCandidates, applyApproval } from './src/tool-handlers.js'
-import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, businessError } from './src/business-format.js'
+import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatScenarioLoad, businessError } from './src/business-format.js'
+import { validateDefinitionEntries } from './src/scenario-loader.js'
+import { fileURLToPath } from 'node:url'
 
+const scenarioDir = fileURLToPath(new URL('./scenario-b2b/', import.meta.url));
 export const name = 'agent-platform-host'
 export const inject = ['tools', 'approval']
 export const Config = z.object({
@@ -71,7 +74,7 @@ export function apply(ctx, config) {
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_propose_definition',
-      description: '批量提交本体定义候选。条目字段规范(必须严格遵守,否则校验失败): object 条目 content = { name, properties: [{ name, type, required, refType? }] },type 只允许 text|number|money|date|reference; property 条目 content = { object, property: { name, type, required, refType? } }; link 条目 content = { name, from, to, cardinality },cardinality 只允许 1:1|1:N|N:M; action 条目 content = { name, objectType, params: [], checks: [], level, functions: [] },level 只允许 read|internal-write|external-effect,functions 可用值 create-instance。每条必附 evidence。提交后系统向用户发起批准/拒绝询问;确认后生效。',
+      description: '批量提交本体定义候选。条目字段规范(必须严格遵守,否则校验失败): object 条目 content = { name, properties: [{ name, type, required, refType? }] },type 只允许 text|number|money|date|reference; property 条目 content = { object, property: { name, type, required, refType? } }; link 条目 content = { name, from, to, cardinality },cardinality 只允许 1:1|1:N|N:M; action 条目 content = { name, objectType, params: [], checks: [], level, functions: [] },level 只允许 read|internal-write|external-effect;functions 可用值 create-instance/update-instance,或对象条目 { fn, objectType?, idParam?, props? } 表示更新 objectType 指定对象(编号取候选参数 idParam 对应值,缺省为动作所属对象)。每条必附 evidence。提交后系统向用户发起批准/拒绝询问;确认后生效。',
       parameters: {
         entries: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '候选条目数组,每项 { id, kind, content, evidence }。' },
       },
@@ -79,18 +82,8 @@ export function apply(ctx, config) {
       execute: async (args, exec) => {
         try {
           const entries = args.entries ?? [];
-          for (const e of entries) {
-            const c = e.content ?? {};
-            if (e.kind === 'action') {
-              if (typeof c.name !== 'string' || typeof c.objectType !== 'string' || !Array.isArray(c.params) || !Array.isArray(c.checks) || !['read', 'internal-write', 'external-effect'].includes(c.level) || !Array.isArray(c.functions)) throw new Error(`action 条目 ${e.id} 字段错误: 必须为 { name, objectType, params: [], checks: [], level, functions: [] }; 收到 ${JSON.stringify(c)}`);
-            } else if (e.kind === 'object') {
-              if (typeof c.name !== 'string' || !Array.isArray(c.properties)) throw new Error(`object 条目 ${e.id} 字段错误: 必须为 { name, properties: [{ name, type, required }] }; 收到 ${JSON.stringify(c)}`);
-            } else if (e.kind === 'link') {
-              if (typeof c.name !== 'string' || typeof c.from !== 'string' || typeof c.to !== 'string' || !['1:1', '1:N', 'N:M'].includes(c.cardinality)) throw new Error(`link 条目 ${e.id} 字段错误: 必须为 { name, from, to, cardinality }; 收到 ${JSON.stringify(c)}`);
-            } else if (e.kind === 'property') {
-              if (typeof c.object !== 'string' || typeof c.property?.name !== 'string') throw new Error(`property 条目 ${e.id} 字段错误: 必须为 { object, property: { name, type, required } }; 收到 ${JSON.stringify(c)}`);
-            }
-          }
+          const entryErrors = validateDefinitionEntries(entries);
+          if (entryErrors.length > 0) throw new Error(entryErrors.join(';'));
           const ids = await svc.proposeDefinitions(entries);
           const agent = exec.agent ?? currentAgent;
           if (!agent) return { proposed_ids: ids, outcome: 'unavailable' };
@@ -120,6 +113,28 @@ export function apply(ctx, config) {
       },
       output: genericOutput((args, value) => formatAudit(value?.records ?? [])),
       execute: async (args) => { try { return { records: await svc.auditQuery({ objectType: args.object_type, actor: args.actor, from: args.from, to: args.to }) }; } catch (e) { throw new Error(businessError(e)); } },
+    })),
+    ctx.tools.register(defineTool({
+      name: 'ontology_load_scenario',
+      description: '载入 B2B 演示场景包(mode 省略或 load):先清空平台全部数据,导入演示基础数据(客户/联系人/产品/供应商/询盘),并提交预置本体定义候选,随后系统向用户发起批准/拒绝询问,批准后定义生效。mode=reset 时仅清空平台数据(移除场景包)。',
+      parameters: {
+        mode: { type: 'string', required: false, description: '可选:省略或 load=载入场景包;reset=仅清空数据。' },
+      },
+      output: genericOutput((args, value) => formatScenarioLoad(value)),
+      execute: async (args, exec) => {
+        try {
+          const mode = args.mode ?? 'load';
+          if (mode === 'reset') { await svc.resetAll(); return { mode: 'reset', reset_done: true, imports: [], errors: [], ids: [] }; }
+          const r = await svc.loadScenario(scenarioDir);
+          if (r.errors.length > 0) return { mode: 'load', imports: r.imports, errors: r.errors, ids: [], outcome: 'blocked' };
+          const agent = exec.agent ?? currentAgent;
+          if (!agent) return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome: 'unavailable' };
+          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_load_scenario', reason: `演示场景已载入,本体定义候选 ${r.ids.length} 条待批准。请批准或拒绝。` });
+          if (outcome === 'allowed-once') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'accept' })), role); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome }; }
+          if (outcome === 'rejected') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome }; }
+          return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome };
+        } catch (e) { throw new Error(businessError(e)); }
+      },
     })),
   ];
   return () => { offCreated(); disposeService(); for (const d of disposers) d(); };

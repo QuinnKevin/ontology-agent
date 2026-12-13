@@ -6,11 +6,16 @@ export class DuplicateIdError extends Error {
   constructor(id: string) { super(`duplicate id: ${id}`); this.name = 'DuplicateIdError'; }
 }
 
+export class InstanceNotFoundError extends Error {
+  constructor(type: string, id: string) { super(`instance not found: ${type}:${id}`); this.name = 'InstanceNotFoundError'; }
+}
+
 export interface Storage {
   dir: string;
   loadOntology(): Promise<OntologyDef | null>;
   saveOntology(def: OntologyDef): Promise<void>;
   appendInstance(type: string, id: string, props: Record<string, unknown>): Promise<void>;
+  updateInstance(type: string, id: string, props: Record<string, unknown>): Promise<void>;
   scan(type: string): AsyncIterable<{ id: string; props: Record<string, unknown> }>;
   reset(): Promise<void>;
 }
@@ -50,6 +55,27 @@ export async function openStorage(dir: string): Promise<Storage> {
       if (set.has(id)) throw new DuplicateIdError(id);
       set.add(id);
       await appendFile(fileOf(type), JSON.stringify({ id, props }) + '\n');
+    },
+    async updateInstance(type, id, props) {
+      let content: string;
+      try { content = await readFile(fileOf(type), 'utf8'); } catch { throw new InstanceNotFoundError(type, id); }
+      const lines = content.split('\n');
+      let found = false;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line.trim()) continue;
+        try {
+          const o = JSON.parse(line);
+          if (String(o.id) === id) {
+            o.props = { ...(o.props ?? {}), ...props };
+            lines[i] = JSON.stringify(o);
+            found = true;
+            break;
+          }
+        } catch { /* keep unparseable line verbatim */ }
+      }
+      if (!found) throw new InstanceNotFoundError(type, id);
+      await writeFile(fileOf(type), lines.join('\n'));
     },
     scan,
     async reset() { await rm(instDir, { recursive: true, force: true }); await mkdir(instDir, { recursive: true }); ids.clear(); },

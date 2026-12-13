@@ -16,7 +16,8 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "src"
+    "src",
+    "scenario-b2b"
   ],
   "engines": {
     "dsh": "^0.3.0-rc.1"

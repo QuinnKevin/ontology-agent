@@ -1,4 +1,4 @@
-import type { Filter, OntologyDef, RoleDef, Candidate, ProposalEntry, ReviewDecision } from '@agent-platform/core';
+import type { Filter, OntologyDef, RoleDef, Candidate, ProposalEntry, ReviewDecision, ActionFunction } from '@agent-platform/core';
 export interface OntologyServiceOptions { dataDir: string; roles: RoleDef[]; }
 export interface ProposeInput { action: string; params: Record<string, unknown>; evidence: { ref: string; note?: string }[]; reasoning: string; sourceKey?: string; }
 export interface Row { id: string; props: Record<string, unknown>; }
@@ -7,7 +7,7 @@ export class OntologyService {
   readonly dataDir: string;
   loadOntology(): Promise<OntologyDef | null>;
   saveOntology(def: OntologyDef): Promise<void>;
-  importCsv(csvText: string, mapping: Record<string, string>, targetType: string): Promise<{ imported: number; skipped: { line: number; reason: string }[]; errors: { line: number; reason: string }[] }>;
+  importCsv(csvText: string, mapping: Record<string, string>, targetType: string, def?: OntologyDef): Promise<{ imported: number; skipped: { line: number; reason: string }[]; errors: { line: number; reason: string }[] }>;
   query(type: string, filter: Filter, role: string): Promise<Row[]>;
   get(type: string, id: string, role: string): Promise<Row | null>;
   listCandidates(): Promise<Candidate[]>;
@@ -18,7 +18,9 @@ export class OntologyService {
   expire(): Promise<number>;
   disposeCandidate(id: string, note: string): Promise<void>;
   executeCandidate(id: string): Promise<{ id: string; status: string; changes?: unknown[]; error?: string }>;
-  runFunctions(def: { objectType: string; functions: string[] }, params: Record<string, unknown>): Promise<unknown[]>;
+  runFunctions(def: { objectType: string; functions: ActionFunction[] }, params: Record<string, unknown>): Promise<unknown[]>;
+  resetAll(): Promise<void>;
+  loadScenario(scenarioDir: string): Promise<{ entries: ProposalEntry[]; imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[]; ids: string[] }>;
   auditQuery(filter: { objectType?: string; actor?: string; from?: string; to?: string }): Promise<unknown[]>;
   proposeDefinitions(entries: ProposalEntry[]): Promise<string[]>;
   listDefinitionProposals(): Promise<ProposalEntry[]>;
