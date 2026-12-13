@@ -1,5 +1,8 @@
 const VALID_LEVELS = ['read', 'internal-write', 'external-effect'];
 const VALID_PROP_TYPES = ['text', 'number', 'money', 'date', 'reference'];
+const PROP_KEYS = ['name', 'type', 'required', 'refType', 'sourceColumn', 'displayName', 'allowedValues'];
+const OBJECT_KEYS = ['name', 'properties', 'displayName', 'visibleRoles'];
+const ACTION_KEYS = ['name', 'objectType', 'params', 'checks', 'level', 'functions', 'affected', 'preconditions', 'approvalRoles'];
 export const FUNCTION_CATALOG = ['create-instance', 'update-instance', 'state-transition', 'calculate', 'condition-branch', 'fill-default'];
 const VALID_FUNCTIONS = FUNCTION_CATALOG;
 export function validateOntology(def) {
@@ -9,8 +12,14 @@ export function validateOntology(def) {
         if (seen.has(o.name))
             errors.push(`duplicate-object: ${o.name}`);
         seen.add(o.name);
+        for (const k of Object.keys(o))
+            if (!OBJECT_KEYS.includes(k))
+                errors.push(`unknown-object-field: ${o.name}: ${k}(允许:${OBJECT_KEYS.join('/')})`);
         const propNames = new Set();
         for (const p of o.properties) {
+            for (const k of Object.keys(p))
+                if (!PROP_KEYS.includes(k))
+                    errors.push(`unknown-property-field: ${o.name}.${p.name}: ${k}(允许:${PROP_KEYS.join('/')})`);
             if (propNames.has(p.name))
                 errors.push(`duplicate-property: ${o.name}.${p.name}`);
             propNames.add(p.name);
@@ -36,6 +45,9 @@ export function validateOntology(def) {
     for (const a of def.actions) {
         if (actionNames.has(a.name))
             errors.push(`duplicate-action: ${a.name}`);
+        for (const k of Object.keys(a))
+            if (!ACTION_KEYS.includes(k))
+                errors.push(`unknown-action-field: ${a.name}: ${k}(允许:${ACTION_KEYS.join('/')})`);
         actionNames.add(a.name);
         if (!VALID_LEVELS.includes(a.level))
             errors.push(`unknown-level: ${a.name}: ${a.level}`);

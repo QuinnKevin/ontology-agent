@@ -2,7 +2,7 @@ import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
 import { handleQuery, handleListCandidates, applyApproval } from './src/tool-handlers.js'
-import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError, buildLabelMap } from './src/business-format.js'
+import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatDefinitionReview, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError, buildLabelMap } from './src/business-format.js'
 import { validateDefinitionEntries } from './src/scenario-loader.js'
 import { fileURLToPath } from 'node:url'
 
@@ -80,7 +80,7 @@ export function apply(ctx, config) {
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_propose_definition',
-      description: '批量提交本体定义候选。条目字段规范(必须严格遵守,否则校验失败): object 条目 content = { name, properties: [{ name, type, required, refType? }] },type 只允许 text|number|money|date|reference; property 条目 content = { object, property: { name, type, required, refType? } }; link 条目 content = { name, from, to, cardinality },cardinality 只允许 1:1|1:N|N:M; action 条目 content = { name, objectType, params: [], checks: [], level, functions: [] },level 只允许 read|internal-write|external-effect;functions 可用值 create-instance/update-instance,或对象条目 { fn, objectType?, idParam?, props? } 表示更新 objectType 指定对象(编号取候选参数 idParam 对应值,缺省为动作所属对象)。每条必附 evidence。提交后系统向用户发起批准/拒绝询问;确认后生效。',
+      description: '批量提交本体定义候选(仅本体管理模式可用)。条目字段规范必须严格遵守,平台只识别以下字段,多余字段会被拒绝:【对象】object 条目 content = { name, displayName?, visibleRoles?, properties: [...] },properties 每项只允许 { name, type, required, refType?, sourceColumn?, displayName?, allowedValues? },type 只允许 text|number|money|date|reference;值域用 allowedValues(字符串数组),不要用 enum;可见性用 visibleRoles(角色名数组);来源列映射用 sourceColumn(源表原始列名)。【属性】property 条目 content = { object, property: { name, type, required, refType?, sourceColumn?, displayName?, allowedValues? } }。【关系】link 条目 content = { name, from, to, cardinality },cardinality 只允许 1:1|1:N|N:M。【动作】action 条目 content = { name, objectType, params: [], checks: [], level, functions: [], affected?, preconditions?, approvalRoles? },level 只允许 read|internal-write|external-effect;approvalRoles 是建议可批准角色名数组;checks 每条必须是 { kind: "equals", left: {...}, right: {...} } 或 { kind: "in-range", field: {...}, min?, max? },引用写法 { source: "param", paramName } 或 { source: "instance", id, prop } 或 { source: "instance", idParam, prop };functions 可用:字符串 "create-instance"(创建动作所属对象,编号自动生成,候选参数并入实例);"update-instance"(更新动作所属对象);或对象条目 { fn: "update-instance", objectType?, idParam, props? } 更新指定对象(idParam 为取编号的候选参数名,props 值为标量或 { param: "候选参数名" } 引用候选参数);状态闸门用 { fn: "state-transition", idParam, field?, from: [允许的当前状态], to } (引擎执行前校验当前状态在 from 内);引擎计算用 { fn: "calculate", field, op: "multiply"|"add", a: { param }|{ value }, b: { param }|{ value } }(引擎计算并覆盖候选参数);填默认值用 { fn: "fill-default", param, value };条件分支 { fn: "condition-branch" } 暂不实现不要使用。affected 声明跨对象影响 [{ objectType, idParam }];preconditions 声明前置条件 [{ objectType, idParam, field, in: [允许值] }]。每条必附 evidence。提交后系统向用户发起批准/拒绝询问;确认后生效。',
       parameters: {
         entries: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '候选条目数组,每项 { id, kind, content, evidence }。' },
       },
@@ -100,6 +100,15 @@ export function apply(ctx, config) {
           return { proposed_ids: ids, outcome };
         } catch (e) { throw new Error(businessError(e)); }
       },
+    })),
+    ctx.tools.register(defineTool({
+      name: 'ontology_review_definitions',
+      description: '审核待批本体定义候选(仅本体管理模式可用):按条目编号逐条批准或驳回,批准后引擎校验并生效,校验不通过会整批拒绝并给出原因。审核决定权只属于用户,你只能代为提交用户明说的决定。',
+      parameters: {
+        decisions: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '决定数组,每项 { id: 条目编号, decision: accept|reject, reason?: 驳回原因 }。' },
+      },
+      output: genericOutput((args, value) => formatDefinitionReview(value)),
+      execute: async (args) => { try { const r = await svc.reviewDefinitions((args.decisions ?? []).map(d => ({ id: d.id, decision: d.decision, reason: d.reason })), role()); return { reviewed: r.reviewed, errors: r.errors, changes: r.changes.length }; } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_read_definition',

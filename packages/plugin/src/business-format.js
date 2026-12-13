@@ -64,11 +64,20 @@ export function formatDefinitions(value) {
   return `当前本体:对象 ${objs || '无'};动作 ${acts || '无'};关系 ${links || '无'};待批定义 ${pending} 条。`;
 }
 
+const definitionErrorText = (raw) => String(raw).replace(/^unknown-property-field: ([^:]+): (\w+)\(允许:([^)]*)\)$/, (m, where, key, allowed) => `属性「${where}」的字段 ${key} 不被平台识别,允许的字段:${allowed}`).replace(/^unknown-object-field: ([^:]+): (\w+)\(允许:([^)]*)\)$/, (m, name, key, allowed) => `对象「${name}」的字段 ${key} 不被平台识别,允许的字段:${allowed}`).replace(/^unknown-action-field: ([^:]+): (\w+)\(允许:([^)]*)\)$/, (m, name, key, allowed) => `动作「${name}」的字段 ${key} 不被平台识别,允许的字段:${allowed}`).replace(/^invalid-check: (\S+)/, (m, name) => `动作「${name}」的校验规则格式不合法:checks 每条必须用 { kind:"equals", left, right } 或 { kind:"in-range", field, min?, max? } 结构`).replace(/^invalid-function: (\S+)/, (m, name) => `动作「${name}」的执行函数条目格式不合法,请按工具说明中的 functions 规范重写`).replace(/^invalid-precondition: (\S+)/, (m, name) => `动作「${name}」的前置条件格式不合法:需 { objectType, idParam, field, in }`);
+
 export function formatDefinitionSubmit(value) {
   const outcomeText = { 'allowed-once': '已批准', rejected: '已驳回', unavailable: '无人应答,候选保留待确认', cancelled: '已取消' }[value?.outcome] ?? value?.outcome;
   const ids = (value?.proposed_ids ?? []).length;
   const errs = value?.errors ?? [];
-  return `已提交 ${ids} 条本体定义候选(${outcomeText})。${errs.length > 0 ? `校验问题:${errs.join(';')}` : ''}`;
+  return `已提交 ${ids} 条本体定义候选(${outcomeText})。${errs.length > 0 ? `校验问题:${errs.map(definitionErrorText).join(';')}` : ''}`;
+}
+
+export function formatDefinitionReview(value) {
+  const reviewed = (value?.reviewed ?? []).filter(r => r.status === 'accepted' || r.status === 'rejected' || r.status === 'modified').length;
+  const errs = value?.errors ?? [];
+  if (errs.length > 0) return `审核未生效:${errs.map(definitionErrorText).join(';')}。请修正候选内容后重新提交,再审核。`;
+  return `已审核 ${reviewed} 条定义候选并生效。`;
 }
 
 export function formatPreview(value) {
