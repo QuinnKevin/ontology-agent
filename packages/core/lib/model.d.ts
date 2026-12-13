@@ -62,6 +62,7 @@ export interface OntologyDef {
     links: LinkDef[];
     actions: ActionDef[];
 }
+export declare const FUNCTION_CATALOG: readonly ['create-instance', 'update-instance', 'state-transition', 'calculate', 'condition-branch', 'fill-default'];
 export declare function validateOntology(def: OntologyDef): {
     errors: string[];
 };

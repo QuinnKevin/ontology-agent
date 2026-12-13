@@ -28,6 +28,13 @@ const writeScenario = async (dir: string) => {
   await writeFile(join(dir, 'ontology-candidates.json'), JSON.stringify(MINI_ENTRIES));
 };
 
+test('validateDefinitionEntries accepts catalog functions and rejects outside names', () => {
+  const ok = [{ id: 'a-cat', kind: 'action', content: { name: 'x', objectType: 'order', params: [], checks: [], level: 'internal-write', functions: ['state-transition', 'calculate', 'condition-branch', 'fill-default'] }, evidence: [{ ref: 'x' }] }];
+  assert.deepEqual(validateDefinitionEntries(ok as any), []);
+  const bad = [{ id: 'a-out', kind: 'action', content: { name: 'x2', objectType: 'order', params: [], checks: [], level: 'internal-write', functions: ['delete-instance'] }, evidence: [{ ref: 'x' }] }];
+  assert.ok(validateDefinitionEntries(bad as any).some((e: string) => e.includes('a-out')));
+});
+
 test('validateDefinitionEntries accepts the mini scenario and rejects bad entries', () => {
   assert.deepEqual(validateDefinitionEntries(MINI_ENTRIES as any), []);
   const badLevel = [...MINI_ENTRIES, { id: 'bad-1', kind: 'action', content: { name: 'x', objectType: 'order', params: [], checks: [], level: 'dangerous', functions: [] }, evidence: [{ ref: 'x' }] }];

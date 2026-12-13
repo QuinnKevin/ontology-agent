@@ -12,7 +12,8 @@ export interface OntologyDef { objects: ObjectTypeDef[]; links: LinkDef[]; actio
 
 const VALID_LEVELS: ConsequenceLevel[] = ['read', 'internal-write', 'external-effect'];
 const VALID_PROP_TYPES: PropertyType[] = ['text', 'number', 'money', 'date', 'reference'];
-const VALID_FUNCTIONS = ['create-instance', 'update-instance'];
+export const FUNCTION_CATALOG = ['create-instance', 'update-instance', 'state-transition', 'calculate', 'condition-branch', 'fill-default'] as const;
+const VALID_FUNCTIONS: readonly string[] = FUNCTION_CATALOG;
 
 export function validateOntology(def: OntologyDef): { errors: string[] } {
   const errors: string[] = [];

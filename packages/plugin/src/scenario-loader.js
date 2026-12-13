@@ -1,4 +1,4 @@
-import { importCsv } from '@agent-platform/core';
+import { importCsv, FUNCTION_CATALOG } from '@agent-platform/core';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -14,7 +14,7 @@ export const SCENARIO_SPEC = [
 const PROP_TYPES = ['text', 'number', 'money', 'date', 'reference'];
 const LEVELS = ['read', 'internal-write', 'external-effect'];
 const CARDINALITIES = ['1:1', '1:N', 'N:M'];
-const FNS = ['create-instance', 'update-instance'];
+const FNS = FUNCTION_CATALOG;
 const KINDS = ['object', 'property', 'link', 'action'];
 
 const err = (id, msg) => `条目 ${id} 字段错误:${msg}`;

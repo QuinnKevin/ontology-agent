@@ -14,6 +14,17 @@ test('rejects affected targeting missing object or bad idParam', () => {
   assert.ok(validateOntology(def2).errors.some(e => e.includes('invalid-affected')));
 });
 
+test('accepts the six catalog functions and rejects outside names', () => {
+  const base: OntologyDef = { objects: [{ name: 'order', properties: [] }, { name: 'invoice', properties: [] }], links: [], actions: [] };
+  const names = ['create-instance', 'update-instance', 'state-transition', 'calculate', 'condition-branch', 'fill-default'];
+  for (const n of names) {
+    const def: OntologyDef = { ...base, actions: [{ name: 'a-' + n, objectType: 'invoice', params: [], checks: [], level: 'internal-write', functions: [n as never] }] };
+    assert.deepEqual(validateOntology(def).errors, [], n);
+  }
+  const bad: OntologyDef = { ...base, actions: [{ name: 'a-x', objectType: 'invoice', params: [], checks: [], level: 'internal-write', functions: ['delete-instance' as never] }] };
+  assert.ok(validateOntology(bad).errors.some(e => e.includes('invalid-function')));
+});
+
 test('accepts create function entries with default props and rejects non-object props', () => {
   const ok: OntologyDef = { objects: [{ name: 'order', properties: [] }], links: [], actions: [{ name: 'a1', objectType: 'order', params: [], checks: [], level: 'internal-write', functions: [{ fn: 'create-instance', props: { status: '已确认' } }] }] };
   assert.deepEqual(validateOntology(ok).errors, []);

@@ -1,6 +1,7 @@
 const VALID_LEVELS = ['read', 'internal-write', 'external-effect'];
 const VALID_PROP_TYPES = ['text', 'number', 'money', 'date', 'reference'];
-const VALID_FUNCTIONS = ['create-instance', 'update-instance'];
+export const FUNCTION_CATALOG = ['create-instance', 'update-instance', 'state-transition', 'calculate', 'condition-branch', 'fill-default'];
+const VALID_FUNCTIONS = FUNCTION_CATALOG;
 export function validateOntology(def) {
     const errors = [];
     const seen = new Set();
