@@ -112,14 +112,24 @@ export function apply(ctx, config) {
           try {
             const decisions = (body.decisions ?? []).map((d) => ({ id: d.id, decision: d.decision, reason: d.reason }));
             const r = await svc.reviewDefinitions(decisions, svc.currentRole);
-            // 全部通过才生效:此时逐条通知提交方会话(部分失败时整体不生效,不通知)。
+            // 全部通过才生效:此时按提交方会话合并通知(同一会话只发一条汇总),
+            // 部分失败时整体不生效,不通知。
             if (r.errors.length === 0) {
+              const bySession = new Map();
               for (const d of decisions) {
                 const entry = r.reviewed?.find(e => e.id === d.id);
-                if (!entry?.submitterSession) continue;
-                notifySubmitterAgent(entry.submitterSession, d.decision === 'accept'
-                  ? `你在本体工作台提交的定义候选 ${d.id} 已被批准并生效`
-                  : `你在本体工作台提交的定义候选 ${d.id} 已被驳回:${d.reason ?? ''}`);
+                const sid = entry?.submitterSession;
+                if (!sid || typeof sid !== 'string') continue;
+                const bucket = bySession.get(sid) ?? { accepted: [], rejected: [] };
+                if (d.decision === 'accept') bucket.accepted.push(d.id);
+                else bucket.rejected.push({ id: d.id, reason: d.reason ?? '' });
+                bySession.set(sid, bucket);
+              }
+              for (const [sid, bucket] of bySession) {
+                const parts = [];
+                if (bucket.accepted.length > 0) parts.push(`${bucket.accepted.length} 条定义候选已批准生效`);
+                if (bucket.rejected.length > 0) parts.push(`${bucket.rejected.length} 条被驳回:${bucket.rejected.map(x => `${x.id}(${x.reason})`).join('、')}`);
+                notifySubmitterAgent(sid, `你在本体工作台提交的 ${parts.join(';')}`);
               }
             }
             return Response.json({ ok: true, errors: r.errors, applied: r.changes.length });

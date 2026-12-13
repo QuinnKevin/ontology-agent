@@ -71,9 +71,10 @@ export function buildNotifyMessage(text) {
 }
 
 /**
- * 向提交方会话投递审批结果通知。宿主侧通道参考 dsh-api-session-controller 的
- * `ctx.agents.get(sessionId)` 用法:agent.inbox.splice('next-turn', 0, 0, [msg])
- * 会把消息作为该会话的下一个用户输入 durable 投递并唤醒 agent。
+ * 向提交方会话投递审批结果通知。宿主侧通道参考 dsh-schedule/lib/index.js 的
+ * send():live loop agent 的 agent.followup(message) 会把消息作为该会话的下一个
+ * 用户输入投递并立刻唤醒 agent 起新轮(定时任务即靠它自动运行);followup 不存在时
+ * 退回 agent.inbox.splice('next-turn',0,0,[message])(durable 入队)。
  * 同会话保护:提交方会话与审批方会话相同时跳过(避免自扰);审批方会话取不到时
  * 传 undefined 即跳过该保护。任何形状/异常问题都不能影响审批主流程:一律吞掉。
  * @returns 是否真正投递。
@@ -83,9 +84,11 @@ export function notifySubmitter(agentsLookup, sessionId, text, approverSessionId
     if (!sessionId || typeof sessionId !== 'string' || !text) return false;
     if (approverSessionId != null && sessionId === approverSessionId) return false;
     const agent = typeof agentsLookup === 'function' ? agentsLookup(sessionId) : undefined;
-    if (!agent || typeof agent.inbox?.splice !== 'function') return false;
-    agent.inbox.splice('next-turn', 0, 0, [buildNotifyMessage(text)]);
-    return true;
+    if (!agent) return false;
+    const message = buildNotifyMessage(text);
+    if (typeof agent.followup === 'function') { agent.followup(message); return true; }
+    if (typeof agent.inbox?.splice === 'function') { agent.inbox.splice('next-turn', 0, 0, [message]); return true; }
+    return false;
   } catch { return false; }
 }
 

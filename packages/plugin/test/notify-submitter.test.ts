@@ -16,16 +16,24 @@ const B2B: OntologyDef = {
 };
 const ROLES: RoleDef[] = [{ name: 'sales', objectGrants: { kefu: { rowFilter: { owner: 'A' } } }, actionGrants: ['create-quotation'] }];
 
-interface SpliceCall { target: string; start: number; deleteCount: number; inserted: any[] }
-function recordingAgents(splices: SpliceCall[], seen: string[]) {
+interface Delivery {
+  kind: 'followup' | 'splice';
+  message?: any;
+  target?: string;
+  start?: number;
+  deleteCount?: number;
+  inserted?: any[];
+}
+function recordingAgents(deliveries: Delivery[], seen: string[], allowSids: string[] = ['session-A', 'session-B', 'session-C']) {
   return {
     get: (sid: string) => {
       seen.push(sid);
-      if (sid !== 'session-A' && sid !== 'session-B') return undefined;
+      if (!allowSids.includes(sid)) return undefined;
       return {
+        followup: (msg: any) => { deliveries.push({ kind: 'followup', message: msg }); },
         inbox: {
           splice: (target: string, start: number, deleteCount: number, inserted: any[]) => {
-            splices.push({ target, start, deleteCount, inserted });
+            deliveries.push({ kind: 'splice', target, start, deleteCount, inserted });
             return [];
           },
         },
@@ -118,30 +126,43 @@ test('buildNotifyMessage produces a minimal valid user message', () => {
   assert.deepEqual(m.content, [{ type: 'text', text: '审批结果通知' }]);
 });
 
-test('notifySubmitter splices one next-turn user message and guards same-session', () => {
-  const splices: SpliceCall[] = [];
+test('notifySubmitter follows up with one user message and guards same-session', () => {
+  const deliveries: Delivery[] = [];
   const seen: string[] = [];
-  const agents = recordingAgents(splices, seen);
-  // 正常投递
+  const agents = recordingAgents(deliveries, seen);
+  // 正常投递:优先 agent.followup(投递并立刻唤醒起新轮)。
   assert.equal(notifySubmitter(agents.get, 'session-A', '你提交的候选已通过', undefined), true);
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].kind, 'followup');
+  const msg = deliveries[0].message;
+  assert.equal(msg.role, 'user');
+  assert.equal(typeof msg.id, 'string');
+  assert.ok(msg.id.length > 0);
+  assert.deepEqual(msg.content, [{ type: 'text', text: '你提交的候选已通过' }]);
+  // 同会话保护:提交方 == 审批方时跳过。
+  assert.equal(notifySubmitter(agents.get, 'session-A', 'x', 'session-A'), false);
+  assert.equal(deliveries.length, 1);
+  // 会话不存在/未命中时忽略。
+  assert.equal(notifySubmitter(agents.get, 'missing', 'x', undefined), false);
+  assert.equal(deliveries.length, 1);
+});
+
+test('notifySubmitter falls back to inbox.splice when followup is absent', () => {
+  const splices: any[] = [];
+  const agent = { inbox: { splice: (target: string, start: number, deleteCount: number, inserted: any[]) => { splices.push({ target, start, deleteCount, inserted }); return []; } } };
+  assert.equal(notifySubmitter(() => agent, 'session-A', '回退投递', undefined), true);
   assert.equal(splices.length, 1);
   assert.equal(splices[0].target, 'next-turn');
   assert.equal(splices[0].start, 0);
   assert.equal(splices[0].deleteCount, 0);
-  assert.equal(splices[0].inserted.length, 1);
-  assert.equal(splices[0].inserted[0].content[0].text, '你提交的候选已通过');
-  // 同会话保护:提交方 == 审批方时跳过。
-  assert.equal(notifySubmitter(agents.get, 'session-A', 'x', 'session-A'), false);
-  assert.equal(splices.length, 1);
-  // 会话不存在/未命中时忽略。
-  assert.equal(notifySubmitter(agents.get, 'missing', 'x', undefined), false);
-  assert.equal(splices.length, 1);
+  assert.equal(splices[0].inserted[0].content[0].text, '回退投递');
 });
 
 test('notifySubmitter never throws on bad shapes or broken lookups', () => {
   assert.equal(notifySubmitter(() => undefined, 'session-A', 'x', undefined), false);
   assert.equal(notifySubmitter(() => ({}), 'session-A', 'x', undefined), false);
   assert.equal(notifySubmitter(() => ({ inbox: {} }), 'session-A', 'x', undefined), false);
+  assert.equal(notifySubmitter(() => ({ followup: () => { throw new Error('boom'); } }), 'session-A', 'x', undefined), false);
   assert.equal(notifySubmitter(() => ({ inbox: { splice: () => { throw new Error('boom'); } } }), 'session-A', 'x', undefined), false);
   assert.equal(notifySubmitter(() => { throw new Error('lookup boom'); }, 'session-A', 'x', undefined), false);
   assert.equal(notifySubmitter(() => undefined, '', 'x', undefined), false);
@@ -177,71 +198,87 @@ test('review-candidate route notifies the submitting session on approve and reje
   try {
     const seedSvc = new OntologyService({ dataDir: dir, roles: ROLES });
     await seedSvc.saveOntology(B2B);
-    const splices: SpliceCall[] = [];
+    const deliveries: Delivery[] = [];
     const seen: string[] = [];
-    const { tools, routes, dispose } = makeHarness(recordingAgents(splices, seen), dir);
+    const { tools, routes, dispose } = makeHarness(recordingAgents(deliveries, seen), dir);
     try {
       const submitTool = tools.find((t: any) => t.name === 'ontology_submit_candidate');
       const reviewRoute = routes.find((r: any) => r.path === '/api/agent-platform/review-candidate');
       assert.ok(submitTool && reviewRoute);
       const url = 'http://localhost/api/agent-platform/review-candidate';
-      // 批准 → 执行成功 → 通知「已被批准并执行」。
+      // 批准 → 执行成功 → followup 通知「已被批准并执行」。
       const sub = await submitTool.execute({ action: 'create-quotation', params: { name: 'Q1' }, evidence: [{ ref: 'kefu:C-1' }], reasoning: '报价' }, { agent: { id: 'session-A' } });
       const res = await reviewRoute.fetch(post(url, { candidate_id: sub.candidate_id, decision: 'approve' }));
       const body = await res.json();
       assert.equal(body.ok, true);
       assert.equal(body.status, 'succeeded');
-      assert.equal(splices.length, 1);
-      assert.match(splices[0].inserted[0].content[0].text, /候选 .* 已被批准并执行/);
+      assert.equal(deliveries.length, 1);
+      assert.equal(deliveries[0].kind, 'followup');
+      assert.match(deliveries[0].message.content[0].text, /候选 .* 已被批准并执行/);
       assert.ok(seen.includes('session-A'));
       // 驳回 → 通知「已被驳回:原因」。
       const sub2 = await submitTool.execute({ action: 'create-quotation', params: { name: 'Q2' }, evidence: [{ ref: 'kefu:C-1' }], reasoning: '报价2' }, { agent: { id: 'session-A' } });
       const res2 = await reviewRoute.fetch(post(url, { candidate_id: sub2.candidate_id, decision: 'reject', reason: '价格不对' }));
       const body2 = await res2.json();
       assert.equal(body2.ok, true);
-      assert.equal(splices.length, 2);
-      assert.match(splices[1].inserted[0].content[0].text, /已被驳回:价格不对/);
+      assert.equal(deliveries.length, 2);
+      assert.equal(deliveries[1].kind, 'followup');
+      assert.match(deliveries[1].message.content[0].text, /已被驳回:价格不对/);
       // 存量数据(无提交方会话):审批照常返回成功,不投递。
       const sub3 = await submitTool.execute({ action: 'create-quotation', params: { name: 'Q3' }, evidence: [{ ref: 'kefu:C-1' }], reasoning: '报价3' }, {});
       const res3 = await reviewRoute.fetch(post(url, { candidate_id: sub3.candidate_id, decision: 'reject', reason: '作废' }));
       const body3 = await res3.json();
       assert.equal(body3.ok, true);
-      assert.equal(splices.length, 2);
+      assert.equal(deliveries.length, 2);
     } finally { dispose(); }
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('review-definitions route notifies submitting sessions per decision', async () => {
+test('review-definitions route batches notifications per submitting session', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'ndefroute-'));
   try {
     const seedSvc = new OntologyService({ dataDir: dir, roles: ROLES });
     await seedSvc.saveOntology(B2B);
-    const splices: SpliceCall[] = [];
+    const deliveries: Delivery[] = [];
     const seen: string[] = [];
-    const { tools, routes, dispose } = makeHarness(recordingAgents(splices, seen), dir);
+    const { tools, routes, dispose } = makeHarness(recordingAgents(deliveries, seen), dir);
     try {
       const modeRoute = routes.find((r: any) => r.path === '/api/agent-platform/switch-mode');
       const proposeTool = tools.find((t: any) => t.name === 'ontology_propose_definition');
       const reviewDefs = routes.find((r: any) => r.path === '/api/agent-platform/review-definitions');
       assert.ok(modeRoute && proposeTool && reviewDefs);
       await modeRoute.fetch(post('http://localhost/api/agent-platform/switch-mode', { mode: 'admin' }));
-      const pr = await proposeTool.execute({
+      // 同一会话(session-B)提交 d1、d2;另一会话(session-C)提交 d3。
+      await proposeTool.execute({
         entries: [
           { id: 'd1', kind: 'object', content: { name: 'supplier', properties: [] }, evidence: 'e1' },
           { id: 'd2', kind: 'object', content: { name: 'warehouse', properties: [] }, evidence: 'e2' },
         ],
       }, { agent: { id: 'session-B' } });
-      assert.deepEqual(pr.proposed_ids, ['d1', 'd2']);
+      await proposeTool.execute({
+        entries: [{ id: 'd3', kind: 'object', content: { name: 'carrier', properties: [] }, evidence: 'e3' }],
+      }, { agent: { id: 'session-C' } });
       const res = await reviewDefs.fetch(post('http://localhost/api/agent-platform/review-definitions', {
-        decisions: [{ id: 'd1', decision: 'accept' }, { id: 'd2', decision: 'reject', reason: '暂不需要' }],
+        decisions: [
+          { id: 'd1', decision: 'accept' },
+          { id: 'd2', decision: 'reject', reason: '暂不需要' },
+          { id: 'd3', decision: 'reject', reason: '不需要' },
+        ],
       }));
       const body = await res.json();
       assert.equal(body.ok, true);
       assert.deepEqual(body.errors, []);
-      assert.equal(splices.length, 2);
-      assert.match(splices[0].inserted[0].content[0].text, /定义候选 d1 已被批准并生效/);
-      assert.match(splices[1].inserted[0].content[0].text, /定义候选 d2 已被驳回:暂不需要/);
-      assert.ok(seen.includes('session-B'));
+      // 同一提交方会话只发一条汇总:session-B 一条、session-C 一条,共两条 followup。
+      assert.equal(deliveries.length, 2);
+      assert.ok(deliveries.every(d => d.kind === 'followup'));
+      const b = deliveries.find(d => d.message.content[0].text.includes('1 条定义候选已批准生效'));
+      assert.ok(b, 'session-B summary should cover the accepted decision');
+      assert.match(b.message.content[0].text, /1 条被驳回:d2\(暂不需要\)/);
+      assert.match(b.message.content[0].text, /^你在本体工作台提交的 /);
+      const c = deliveries.find(d => d.message.content[0].text.includes('d3'));
+      assert.ok(c, 'session-C summary should cover the rejected decision');
+      assert.match(c.message.content[0].text, /1 条被驳回:d3\(不需要\)/);
+      assert.ok(seen.includes('session-B') && seen.includes('session-C'));
       // 整体失败(部分决定未生效)时不通知:驳回缺原因会导致 errors 非空。
       const res2 = await reviewDefs.fetch(post('http://localhost/api/agent-platform/review-definitions', {
         decisions: [{ id: 'd9', decision: 'reject', reason: '无此条目' }],
@@ -249,7 +286,7 @@ test('review-definitions route notifies submitting sessions per decision', async
       const body2 = await res2.json();
       assert.equal(body2.ok, true);
       assert.notEqual(body2.errors.length, 0);
-      assert.equal(splices.length, 2);
+      assert.equal(deliveries.length, 2);
     } finally { dispose(); }
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
