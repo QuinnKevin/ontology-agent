@@ -1,6 +1,6 @@
 /** 工具结果与错误的业务化表述(纯函数)。禁止向用户透出 JSON 结构与英文错误串。 */
 
-const LABELS = { amount: '金额', name: '名称', owner: '负责人', country: '国家', customer: '客户', order: '订单', invoice: '发票', payment: '收款', inquiry: '询盘', quotation: '报价', status: '状态', contact: '联系人', product: '产品', supplier: '供应商', 'order-line': '订单行', 'purchase-order': '采购单', 'packing-list': '箱单', 'quotation-line': '报价行', shipment: '出运单', reconciliation: '核销', expense: '费用', document: '单据', contact_email: '邮箱', email: '邮箱', sku: '货号', unit_price: '单价', currency: '币种', customer_id: '客户', product_id: '产品', order_id: '订单', supplier_id: '供应商', quotation_id: '报价单', inquiry_id: '询盘', shipment_id: '出运单', payment_id: '收款单', item_id: '行号', quantity: '数量', incoterm: '贸易术语', valid_until: '有效期', received_at: '收到日期', received_date: '收到日期', gross_weight: '毛重', order_no: '订单号', quote_no: '报价单号', shipment_no: '出运单号', payment_no: '收款单号', recon_id: '核销编号', statement_no: '对账单号', bl_no: '提单号', customs_decl_no: '报关单号', bank_ref_no: '银行水单号', payment_type: '收款类型', payment_method: '收款方式', client_slip_date: '客户水单日期', bank_credit_date: '银行到账日期', verified: '已核验', note: '备注', period: '账期', invoice_amount_usd: '发票金额', received_amount_usd: '已收金额', balance_usd: '余额', reconciled_date: '核销日期', total_amount_usd: '总金额', discount_rate: '折扣率', approved_by: '批准人', validity_days: '有效天数', issue_date: '签发日期', deposit_ratio: '定金比例', deposit_amount_usd: '定金金额', balance_amount_usd: '尾款余额', order_date: '下单日期', delivery_date: '交期', credit_days: '账期天数', port_of_loading: '装运港', port_of_destination: '目的港', etd: '预计离港', eta: '预计到港', vessel: '船名', gross_weight_kg: '毛重', volume_cbm: '体积', container_info: '集装箱信息', unit_price_usd: '单价', line_amount_usd: '行金额', target_price_usd: '目标价', source_channel: '来源渠道', customer_name: '客户名称', product_name: '产品名称', unit: '单位', moq: '起订量', hs_code: 'HS编码', country_code: '国家代码', name_cn: '中文名', name_en: '英文名', currency_code: '币种代码', term_code: '条款代码', description: '说明', meaning: '含义', criteria: '标准', allowed_payment_terms: '允许付款方式', status_code: '状态代码', category_code: '分类代码', credit_limit_usd: '信用额度', customer_level: '客户等级', preferred_payment_term: '默认付款方式', default_currency: '默认币种', created_at: '创建时间', payment_term: '付款方式', incoterm_code: '贸易术语' };
+const LABELS = { amount: '金额', name: '名称', owner: '负责人', country: '国家', customer: '客户', order: '订单', invoice: '发票', payment: '收款', inquiry: '询盘', quotation: '报价', status: '状态', contact: '联系人', product: '产品', supplier: '供应商', 'order-line': '订单行', 'purchase-order': '采购单', 'packing-list': '箱单', 'quotation-line': '报价行', shipment: '出运单', reconciliation: '核销', expense: '费用', document: '单据', contact_email: '邮箱', email: '邮箱', sku: '货号', unit_price: '单价', currency: '币种', customer_id: '客户', product_id: '产品', order_id: '订单', supplier_id: '供应商', quotation_id: '报价单', inquiry_id: '询盘', shipment_id: '出运单', payment_id: '收款单', item_id: '行号', quantity: '数量', incoterm: '贸易术语', valid_until: '有效期', received_at: '收到日期', received_date: '收到日期', gross_weight: '毛重', order_no: '订单号', quote_no: '报价单号', shipment_no: '出运单号', payment_no: '收款单号', recon_id: '核销编号', statement_no: '对账单号', bl_no: '提单号', customs_decl_no: '报关单号', bank_ref_no: '银行水单号', payment_type: '收款类型', payment_method: '收款方式', client_slip_date: '客户水单日期', bank_credit_date: '银行到账日期', verified: '已核验', note: '备注', period: '账期', invoice_amount_usd: '发票金额', received_amount_usd: '已收金额', balance_usd: '余额', reconciled_date: '核销日期', total_amount_usd: '总金额', discount_rate: '折扣率', approved_by: '批准人', validity_days: '有效天数', issue_date: '签发日期', deposit_ratio: '定金比例', deposit_amount_usd: '定金金额', balance_amount_usd: '尾款余额', order_date: '下单日期', delivery_date: '交期', credit_days: '账期天数', port_of_loading: '装运港', port_of_destination: '目的港', etd: '预计离港', eta: '预计到港', vessel: '船名', gross_weight_kg: '毛重', volume_cbm: '体积', container_info: '集装箱信息', unit_price_usd: '单价', line_amount_usd: '行金额', target_price_usd: '目标价', source_channel: '来源渠道', customer_name: '客户名称', product_name: '产品名称', unit: '单位', moq: '起订量', hs_code: 'HS编码', country_code: '国家代码', name_cn: '中文名', name_en: '英文名', currency_code: '币种代码', term_code: '条款代码', description: '说明', meaning: '含义', criteria: '标准', allowed_payment_terms: '允许付款方式', status_code: '状态代码', category_code: '分类代码', credit_limit_usd: '信用额度', customer_level: '客户等级', preferred_payment_term: '默认付款方式', default_currency: '默认币种', created_at: '创建时间', payment_term: '付款方式', incoterm_code: '贸易术语', country: '国家', currency: '币种', 'customer-level': '客户等级', 'order-status': '订单状态', 'payment-term': '付款方式', 'product-category': '产品分类' };
 const rowText = (r) => {
   const parts = Object.entries(r.props ?? {}).filter(([k]) => LABELS[k] !== undefined).map(([k, v]) => `${LABELS[k]} ${v}`);
   return parts.length > 0 ? `(${r.id}:${parts.join(',')})` : r.id;
@@ -59,8 +59,25 @@ export function formatDefinitionSubmit(value) {
   return `已提交 ${ids} 条本体定义候选(${outcomeText})。${errs.length > 0 ? `校验问题:${errs.join(';')}` : ''}`;
 }
 
+export function formatPreview(value) {
+  const tables = value?.tables ?? [];
+  if (tables.length === 0) return '数据源中没有可预览的表。';
+  const lines = tables.map(t => {
+    const cols = (t.columns ?? []).map(c => `${LABELS[c.name] ?? c.name}(${c.type})`).join('、');
+    const samples = (t.sample ?? []).join(' | ');
+    return `${LABELS[t.table] ?? t.table}表:字段 ${cols}${samples ? `;样本:${samples}` : ''}`;
+  });
+  return `数据源共 ${tables.length} 张表。${lines.join(';')}。`;
+}
+
 export function formatScenarioLoad(value) {
   if (value?.mode === 'reset') return value?.reset_done ? '演示数据已清空,平台回到空状态。' : '清空未完成。';
+  if (value?.mode === 'preview') return formatPreview(value);
+  if (value?.mode === 'import') {
+    if (value?.outcome === 'failed' || value?.outcome === 'blocked') return `数据导入未完成:${(value?.errors ?? []).map(e => e.reason).join(';')}。${value?.cleared === false ? '平台数据未受影响,可修正后重试。' : '平台数据已被清空,可重新导入。'}`;
+    const imported = (value?.imports ?? []).map(i => `${LABELS[i.objectType] ?? i.objectType} ${i.result?.imported ?? 0} 条`).join('、');
+    return `演示数据已导入:${imported}。`;
+  }
   const imports = value?.imports ?? [];
   const imported = imports.map(i => `${LABELS[i.objectType] ?? i.objectType} ${i.result?.imported ?? 0} 条`).join('、');
   const errors = value?.errors ?? [];

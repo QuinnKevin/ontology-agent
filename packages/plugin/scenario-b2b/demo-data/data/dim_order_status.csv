@@ -1,0 +1,8 @@
+﻿status_code,name,meaning
+DRAFT,草稿,订单未提交审批
+PENDING_DEPOSIT,待定金,已确认条款，等买家付定金
+CONFIRMED,已确认,定金到账（或 L/C 开立），安排生产
+IN_PRODUCTION,生产中,生产/备货中，可排订舱
+SHIPPED,已发货,已装船/出运，等尾款与收货确认
+COMPLETED,已完成,尾款收齐（或账期到期收款）并核销
+CANCELLED,已取消,双方确认取消，注明已收款处置

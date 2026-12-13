@@ -26,12 +26,12 @@ const parseCsv = (text: string): string[][] => {
   return rows;
 };
 
-export async function importCsv(csvText: string, mapping: Record<string, string>, storage: Storage, targetType: string, def?: OntologyDef): Promise<ImportResult> {
+export async function importCsv(csvText: string, mapping: Record<string, string>, storage: Storage, targetType: string, def?: OntologyDef, idColumn: string = 'id'): Promise<ImportResult> {
   const result: ImportResult = { imported: 0, skipped: [], errors: [] };
   const rows = parseCsv(csvText);
   if (rows.length === 0) return result;
   const header = rows[0];
-  if (!header.includes('id')) { result.errors.push({ line: 1, reason: 'missing id column' }); return result; }
+  if (!header.includes(idColumn)) { result.errors.push({ line: 1, reason: `missing ${idColumn} column` }); return result; }
   const obj = def?.objects.find(o => o.name === targetType);
   const propTypes = new Map((obj?.properties ?? []).map(p => [p.name, p.type]));
   for (let i = 1; i < rows.length; i++) {
@@ -40,7 +40,7 @@ export async function importCsv(csvText: string, mapping: Record<string, string>
     if (row.length !== header.length) { result.errors.push({ line, reason: `column count ${row.length} != ${header.length}` }); continue; }
     const cells: Record<string, string> = {};
     header.forEach((h, idx) => { cells[h] = row[idx] ?? ''; });
-    const id = cells['id'] ?? '';
+    const id = cells[idColumn] ?? '';
     if (!id) { result.errors.push({ line, reason: 'missing id' }); continue; }
     const props: Record<string, unknown> = {};
     let typeError = '';

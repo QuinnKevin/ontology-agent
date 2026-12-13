@@ -1,0 +1,11 @@
+﻿customer_id,customer_name,country_code,customer_level,default_currency,credit_limit_usd,preferred_payment_term,source_channel,owner,created_at
+C001,Sunrise Trading LLC,AE,A,USD,"200000",TT_30_70,阿里国际站,王强,2025-03-12
+C002,Nordic Home AB,SE,B,USD,"80000",TT_30_70,展会,李娜,2025-05-20
+C003,Bavaria Werkzeug GmbH,DE,A,USD,"300000",TT_30_70,阿里国际站,王强,2025-01-08
+C004,Gulf Power Solutions Co.,SA,B,USD,"150000",LC_SIGHT,阿里国际站,张伟,2025-04-15
+C005,Rio Verde Comércio Ltda,BR,C,USD,"30000",TT_30_70,展会,李娜,2025-06-02
+C006,Mekong Retail JSC,VN,C,USD,"50000",TT_30_70,阿里国际站,张伟,2025-09-28
+C007,Westgate Hardware Ltd,GB,B,USD,"120000",OA_60,RFQ,王强,2025-11-14
+C008,Aussie Outdoor Pty Ltd,AU,C,USD,"40000",TT_30_70,阿里国际站,李娜,2026-01-19
+C009,Lagos Bright Solar Ltd,NG,D,USD,"0",TT_100_PRE,展会,张伟,2025-10-20
+C010,Casa Mex Importadora,MX,D,USD,"0",TT_100_PRE,官网表单,王强,2026-05-22

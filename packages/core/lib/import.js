@@ -45,14 +45,14 @@ const parseCsv = (text) => {
     }
     return rows;
 };
-export async function importCsv(csvText, mapping, storage, targetType, def) {
+export async function importCsv(csvText, mapping, storage, targetType, def, idColumn = 'id') {
     const result = { imported: 0, skipped: [], errors: [] };
     const rows = parseCsv(csvText);
     if (rows.length === 0)
         return result;
     const header = rows[0];
-    if (!header.includes('id')) {
-        result.errors.push({ line: 1, reason: 'missing id column' });
+    if (!header.includes(idColumn)) {
+        result.errors.push({ line: 1, reason: `missing ${idColumn} column` });
         return result;
     }
     const obj = def?.objects.find(o => o.name === targetType);
@@ -66,7 +66,7 @@ export async function importCsv(csvText, mapping, storage, targetType, def) {
         }
         const cells = {};
         header.forEach((h, idx) => { cells[h] = row[idx] ?? ''; });
-        const id = cells['id'] ?? '';
+        const id = cells[idColumn] ?? '';
         if (!id) {
             result.errors.push({ line, reason: 'missing id' });
             continue;

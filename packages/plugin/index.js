@@ -130,7 +130,7 @@ export function apply(ctx, config) {
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_load_scenario',
-      description: '载入 B2B 演示场景包(mode 省略或 load):先清空平台全部数据,导入演示基础数据(客户/联系人/产品/供应商/询盘),并提交预置本体定义候选,随后系统向用户发起批准/拒绝询问,批准后定义生效。mode=reset 时仅清空平台数据(移除场景包)。',
+      description: '演示场景管理。mode=preview:预览 demo-data 数据源表结构与样本(只读);mode=import:清空后导入 demo-data 全部 17 张表(需本体已生效,批准一次);mode=load:回退路径,载入预置本体定义候选+基础数据;mode=reset:仅清空平台数据。',
       parameters: {
         mode: { type: 'string', description: '可选:省略或 load=载入场景包;reset=仅清空数据。' },
       },
@@ -139,6 +139,17 @@ export function apply(ctx, config) {
         try {
           const mode = args.mode ?? 'load';
           if (mode === 'reset') { await svc.resetAll(); return { mode: 'reset', reset_done: true, imports: [], errors: [], ids: [] }; }
+          if (mode === 'preview') { return { mode: 'preview', tables: await svc.previewScenario(scenarioDir + '/demo-data') }; }
+          if (mode === 'import') {
+            const agent0 = exec.agent ?? currentAgent;
+            if (!agent0) return { mode: 'import', imports: [], errors: [], ids: [], outcome: 'unavailable' };
+            const outcome0 = await ctx.approval.request({ agent: agent0, toolName: 'ontology_load_scenario', reason: '将导入 demo-data 全部 17 张表数据(会先清空平台数据)。请批准或拒绝。' });
+            if (outcome0 !== 'allowed-once') return { mode: 'import', imports: [], errors: [], ids: [], outcome: outcome0 };
+            await svc.resetAll();
+            const r0 = await svc.importScenario(scenarioDir + '/demo-data');
+            if (r0.outcome === 'failed') { await svc.resetAll(); return { mode: 'import', imports: r0.imports, errors: r0.errors, ids: [], outcome: 'failed', cleared: true }; }
+            return { mode: 'import', imports: r0.imports, errors: [], ids: [], outcome: 'allowed-once', cleared: true };
+          }
           const r = await svc.loadScenario(scenarioDir);
           if (r.outcome === 'failed') return { mode: 'load', imports: r.imports, errors: r.errors, ids: [], outcome: 'failed', cleared: r.cleared };
           const agent = exec.agent ?? currentAgent;

@@ -110,3 +110,75 @@ export async function preflightScenario(scenarioDir, entries) {
   }
   return { errors };
 }
+/** demo-data 演示数据源(17 表:10 业务表 + 7 字典表);主键列名非字面 id。 */
+export const DEMO_SPEC = [
+  { file: 'customer.csv', objectType: 'customer', idColumn: 'customer_id' },
+  { file: 'product.csv', objectType: 'product', idColumn: 'product_id' },
+  { file: 'inquiry.csv', objectType: 'inquiry', idColumn: 'inquiry_id' },
+  { file: 'quotation.csv', objectType: 'quotation', idColumn: 'quotation_id' },
+  { file: 'quotation_item.csv', objectType: 'quotation-line', idColumn: 'item_id' },
+  { file: 'sales_order.csv', objectType: 'order', idColumn: 'order_id' },
+  { file: 'order_item.csv', objectType: 'order-line', idColumn: 'item_id' },
+  { file: 'shipment.csv', objectType: 'shipment', idColumn: 'shipment_id' },
+  { file: 'payment.csv', objectType: 'payment', idColumn: 'payment_id' },
+  { file: 'reconciliation.csv', objectType: 'reconciliation', idColumn: 'recon_id' },
+  { file: 'dim_country.csv', objectType: 'country', idColumn: 'country_code' },
+  { file: 'dim_currency.csv', objectType: 'currency', idColumn: 'currency_code' },
+  { file: 'dim_incoterm.csv', objectType: 'incoterm', idColumn: 'incoterm_code' },
+  { file: 'dim_customer_level.csv', objectType: 'customer-level', idColumn: 'level_code' },
+  { file: 'dim_order_status.csv', objectType: 'order-status', idColumn: 'status_code' },
+  { file: 'dim_payment_term.csv', objectType: 'payment-term', idColumn: 'term_code' },
+  { file: 'dim_product_category.csv', objectType: 'product-category', idColumn: 'category_code' },
+];
+
+const parseCreateTables = (sql) => {
+  const tables = [];
+  const re = /CREATE TABLE (\w+) \(([^;]+)\)/g;
+  let m;
+  while ((m = re.exec(sql))) {
+    const name = m[1];
+    const columns = [];
+    for (const raw of m[2].split(/\n\s*/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      const cm = /^(\w+)\s+([A-Z0-9]+)/i.exec(line);
+      if (cm) columns.push({ name: cm[1], type: cm[2] });
+    }
+    tables.push({ name, columns });
+  }
+  return tables;
+};
+
+/** 预览数据源:读建表脚本与每张表前 2 行样本(只读,不写任何数据)。 */
+export async function previewSource(sourceDir, spec = DEMO_SPEC) {
+  const tables = [];
+  let schemaText = '';
+  try { schemaText = await readFile(join(sourceDir, '01-schema.sql'), 'utf8'); } catch { /* schema 缺失时仅按表头预览 */ }
+  const schemaTables = parseCreateTables(schemaText);
+  for (const specEntry of spec) {
+    let csv = '';
+    try { csv = await readFile(join(sourceDir, 'data', specEntry.file), 'utf8'); } catch { continue; }
+    const header = parseHeader(csv);
+    const lines = csv.split(/\r?\n/).filter(l => l.trim()).slice(1, 3);
+    const st = schemaTables.find(t => t.name === specEntry.file.replace(/\.csv$/, ''));
+    const columns = st ? st.columns : header.map(h => ({ name: h, type: 'TEXT' }));
+    tables.push({ table: specEntry.objectType, file: specEntry.file, columns, sample: lines });
+  }
+  return tables;
+}
+
+/** 按 demo-data 表结构导入数据(idColumn 为主键列)。 */
+export async function importSource(sourceDir, storage, def, spec = DEMO_SPEC) {
+  const errors = [];
+  const imports = [];
+  for (const specEntry of spec) {
+    let csv = '';
+    try { csv = await readFile(join(sourceDir, 'data', specEntry.file), 'utf8'); } catch { errors.push({ file: specEntry.file, reason: '文件缺失' }); continue; }
+    const mapping = {};
+    for (const h of parseHeader(csv)) if (h && h !== specEntry.idColumn) mapping[h] = h;
+    const result = await importCsv(csv, mapping, storage, specEntry.objectType, def, specEntry.idColumn);
+    imports.push({ objectType: specEntry.objectType, result });
+    for (const e of result.errors) errors.push({ file: specEntry.file, line: e.line, reason: e.reason });
+  }
+  return { imports, errors };
+}

@@ -5,6 +5,7 @@ export function formatDefinitions(value: any): string;
 export function formatAudit(rows: any[]): string;
 export function formatDefinitionSubmit(value: any): string;
 export function formatScenarioLoad(value: any): string;
+export function formatPreview(value: any): string;
 export function formatEvidence(evidence: unknown, resolver?: (type: string, id: string) => string | null): string;
 export function resolveEvidence(evidence: unknown, svc: unknown, role: string): Promise<Map<string, string>>;
 export const ROLE_LABELS: Record<string, string>;

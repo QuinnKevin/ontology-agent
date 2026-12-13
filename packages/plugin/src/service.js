@@ -1,7 +1,7 @@
 import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, importCsv, reviewProposal, nextDocId as coreNextDocId } from '@agent-platform/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadScenarioFiles, preflightScenario } from './scenario-loader.js';
+import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC } from './scenario-loader.js';
 
 /** 对象类型 → 单据编号前缀(演示口径)。未列出的对象用 R 前缀。 */
 const ID_PREFIXES = { customer: 'C', contact: 'CT', product: 'P', inquiry: 'X', quotation: 'Q', 'quotation-line': 'QL', order: 'SO', 'order-line': 'OL', supplier: 'S', 'purchase-order': 'PO', shipment: 'SH', 'packing-list': 'PL', invoice: 'INV', payment: 'PY', reconciliation: 'RC', expense: 'EX', document: 'DOC' };
@@ -136,6 +136,18 @@ export class OntologyService {
     if (errors.length > 0) { await this.resetAll(); return { outcome: 'failed', cleared: true, entries: [], imports, errors, ids: [] }; }
     const ids = await this.proposeDefinitions(entries);
     return { outcome: 'loaded', cleared: true, entries, imports, errors, ids };
+  }
+  async previewScenario(sourceDir) { await this.ready(); return previewSource(sourceDir); }
+  async importScenario(sourceDir, spec = DEMO_SPEC) {
+    await this.ready();
+    const errors = [];
+    for (const specEntry of spec) {
+      if (!this.ontology?.objects.some(o => o.name === specEntry.objectType)) errors.push({ file: specEntry.file, reason: `对象未定义:${specEntry.objectType}(请先批准本体定义)` });
+    }
+    if (errors.length > 0) return { outcome: 'failed', imports: [], errors };
+    const r = await importSource(sourceDir, this.storage, this.ontology, spec);
+    if (r.errors.length > 0) return { outcome: 'failed', imports: r.imports, errors: r.errors };
+    return { outcome: 'loaded', imports: r.imports, errors: [] };
   }
   async propose(input) {
     await this.ready();

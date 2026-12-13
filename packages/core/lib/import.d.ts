@@ -11,4 +11,4 @@ export interface ImportResult {
         reason: string;
     }[];
 }
-export declare function importCsv(csvText: string, mapping: Record<string, string>, storage: Storage, targetType: string, def?: OntologyDef): Promise<ImportResult>;
+export declare function importCsv(csvText: string, mapping: Record<string, string>, storage: Storage, targetType: string, def?: OntologyDef, idColumn?: string): Promise<ImportResult>;

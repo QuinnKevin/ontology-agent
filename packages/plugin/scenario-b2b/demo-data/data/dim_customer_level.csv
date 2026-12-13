@@ -1,0 +1,5 @@
+﻿level_code,name,criteria,allowed_payment_terms
+A,战略客户,年订单额 > 50 万美元,T/T、L/C、O/A ≤ 90 天
+B,重点客户,年订单额 10-50 万美元,T/T、L/C、O/A ≤ 60 天
+C,普通客户,年订单额 < 10 万美元,T/T、L/C
+D,新客户/风险客户,首单或无信用记录,100% 前 T/T、L/C
