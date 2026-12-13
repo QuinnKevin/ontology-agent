@@ -16,6 +16,12 @@ export function validateOntology(def) {
             propNames.add(p.name);
             if (!VALID_PROP_TYPES.includes(p.type))
                 errors.push(`invalid-property-type: ${o.name}.${p.name}: ${p.type}`);
+            if (p.allowedValues !== undefined && (!Array.isArray(p.allowedValues) || p.allowedValues.some(x => typeof x !== 'string')))
+                errors.push(`allowed-values: ${o.name}.${p.name}: must be string array`);
+            if (p.sourceColumn !== undefined && typeof p.sourceColumn !== 'string')
+                errors.push(`invalid-property: ${o.name}.${p.name}: sourceColumn must be string`);
+            if (p.displayName !== undefined && typeof p.displayName !== 'string')
+                errors.push(`invalid-property: ${o.name}.${p.name}: displayName must be string`);
         }
     }
     for (const l of def.links) {

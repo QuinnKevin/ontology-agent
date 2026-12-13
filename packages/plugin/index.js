@@ -2,7 +2,7 @@ import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
 import { handleQuery, handleListCandidates, applyApproval } from './src/tool-handlers.js'
-import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError } from './src/business-format.js'
+import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError, buildLabelMap } from './src/business-format.js'
 import { validateDefinitionEntries } from './src/scenario-loader.js'
 import { fileURLToPath } from 'node:url'
 
@@ -38,7 +38,7 @@ export function apply(ctx, config) {
         filter: { type: 'object', additionalProperties: true, description: '属性名到值的映射;值可为字符串、数字或 { in: [...] }。缺省查全部可见实例。' },
         instance_id: { type: 'string', description: '指定实例 ID 时只查该实例。' },
       },
-      output: genericOutput((args, value) => formatQuery(args.object_type, value)),
+      output: genericOutput((args, value) => formatQuery(args.object_type, value, buildLabelMap(svc.ontology))),
       execute: async (args) => { try { return handleQuery(args, svc, role()); } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({

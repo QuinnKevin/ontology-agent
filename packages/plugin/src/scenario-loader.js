@@ -172,14 +172,26 @@ export async function readDomainGuide(sourceDir) {
   try { return await readFile(join(sourceDir, 'domain-guide.md'), 'utf8'); } catch { return ''; }
 }
 
-/** 按表头列结构匹配对象(名称无关):先要求列结构覆盖(表头非主键列 ⊆ 对象属性),同名对象仅在多个候选间优先。 */
+/** 按表头列结构匹配对象(名称无关):表头非主键列须被对象属性覆盖(属性名或 sourceColumn),同名对象仅在多个候选间优先。 */
 export const matchObject = (def, header, idColumn, preferredName) => {
   const cols = header.filter(h => h && h !== idColumn);
   const candidates = (def?.objects ?? []).filter(o => {
     const names = new Set((o.properties ?? []).map(p => p.name));
-    return cols.every(c => names.has(c));
+    const sources = new Set((o.properties ?? []).map(p => p.sourceColumn).filter(Boolean));
+    return cols.every(c => names.has(c) || sources.has(c));
   });
   return candidates.find(o => o.name === preferredName) ?? candidates[0] ?? null;
+};
+
+/** 表头列 → 对象属性映射:优先 sourceColumn,其次同名。 */
+export const buildColumnMapping = (obj, header, idColumn) => {
+  const mapping = {};
+  for (const h of header) {
+    if (!h || h === idColumn) continue;
+    const p = (obj.properties ?? []).find(x => x.sourceColumn === h);
+    mapping[h] = p ? p.name : h;
+  }
+  return mapping;
 };
 
 /** 按 demo-data 表结构导入数据(idColumn 为主键列;对象按列结构匹配)。 */
@@ -192,8 +204,7 @@ export async function importSource(sourceDir, storage, def, spec = DEMO_SPEC) {
     const header = parseHeader(csv);
     const obj = matchObject(def, header, specEntry.idColumn, specEntry.objectType);
     if (!obj) { errors.push({ file: specEntry.file, reason: `未找到与列结构匹配的对象:该表列为 ${header.filter(h => h && h !== specEntry.idColumn).join('、')};请核对对象属性名与源表列名逐字一致` }); continue; }
-    const mapping = {};
-    for (const h of header) if (h && h !== specEntry.idColumn) mapping[h] = h;
+    const mapping = buildColumnMapping(obj, header, specEntry.idColumn);
     const result = await importCsv(csv, mapping, storage, obj.name, def, specEntry.idColumn);
     imports.push({ objectType: obj.name, result });
     for (const e of result.errors) errors.push({ file: specEntry.file, line: e.line, reason: e.reason });

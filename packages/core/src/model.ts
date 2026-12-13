@@ -1,5 +1,5 @@
 export type PropertyType = 'text' | 'number' | 'money' | 'date' | 'reference';
-export interface PropertyDef { name: string; type: PropertyType; required: boolean; refType?: string; }
+export interface PropertyDef { name: string; type: PropertyType; required: boolean; refType?: string; sourceColumn?: string; displayName?: string; allowedValues?: string[]; }
 export interface ObjectTypeDef { name: string; properties: PropertyDef[]; }
 export interface LinkDef { name: string; from: string; to: string; cardinality: '1:1' | '1:N' | 'N:M'; }
 export type ConsequenceLevel = 'read' | 'internal-write' | 'external-effect';
@@ -26,6 +26,9 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
       if (propNames.has(p.name)) errors.push(`duplicate-property: ${o.name}.${p.name}`);
       propNames.add(p.name);
       if (!VALID_PROP_TYPES.includes(p.type)) errors.push(`invalid-property-type: ${o.name}.${p.name}: ${p.type}`);
+      if (p.allowedValues !== undefined && (!Array.isArray(p.allowedValues) || p.allowedValues.some(x => typeof x !== 'string'))) errors.push(`allowed-values: ${o.name}.${p.name}: must be string array`);
+      if (p.sourceColumn !== undefined && typeof p.sourceColumn !== 'string') errors.push(`invalid-property: ${o.name}.${p.name}: sourceColumn must be string`);
+      if (p.displayName !== undefined && typeof p.displayName !== 'string') errors.push(`invalid-property: ${o.name}.${p.name}: displayName must be string`);
     }
   }
   for (const l of def.links) {

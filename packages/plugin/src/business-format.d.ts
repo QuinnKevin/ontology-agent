@@ -1,4 +1,5 @@
-export function formatQuery(objectType: string, value: any): string;
+export function formatQuery(objectType: string, value: any, labels?: Record<string, string>): string;
+export function buildLabelMap(ontology: any): Record<string, string>;
 export function formatCandidates(value: any): string;
 export function formatSubmit(value: any, params?: any): string;
 export function formatDefinitions(value: any): string;

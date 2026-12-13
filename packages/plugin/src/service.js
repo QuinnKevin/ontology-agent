@@ -37,6 +37,17 @@ export class OntologyService {
     this.definitionFile = this.dataDir + '/definition-proposals.json';
     try { this.definitionProposals = JSON.parse(await readFile(this.definitionFile, 'utf8')); } catch { this.definitionProposals = []; }
   }
+  valueDomainDifferences(def, params) {
+    const obj = this.ontology?.objects.find(o => o.name === def.objectType);
+    const diffs = [];
+    for (const p of obj?.properties ?? []) {
+      if (!p.allowedValues?.length) continue;
+      const v = params[p.name];
+      if (v === undefined || v === null || v === '') continue;
+      if (!p.allowedValues.includes(String(v))) diffs.push({ rule: 'value-domain', expected: `允许值:${p.allowedValues.join('/')}`, actual: String(v) });
+    }
+    return diffs;
+  }
   canApproveWithFallback(actor, action) {
     const roles = this.opts.roles ?? [];
     const anyGranted = roles.some(r => (r.actionGrants ?? []).includes(action));
@@ -53,11 +64,12 @@ export class OntologyService {
       validate: async (action, params) => {
         const def = this.ontology?.actions.find(a => a.name === action);
         if (!def) return { passed: true, differences: [] };
-        const hasChecks = def.checks.length > 0 || (def.preconditions?.length ?? 0) > 0 || def.functions.some(f => typeof f === 'object' && f?.fn === 'state-transition');
+        const hasChecks = def.checks.length > 0 || (def.preconditions?.length ?? 0) > 0 || def.functions.some(f => typeof f === 'object' && f?.fn === 'state-transition') || (this.ontology?.objects.find(o => o.name === def.objectType)?.properties.some(p => p.allowedValues?.length) ?? false);
         if (!hasChecks) return { passed: true, differences: [] };
         const c = await runChecks(def.checks, params, this.engine);
         const g = await runGuards(def, params, this.engine);
-        return { passed: c.passed && g.passed, differences: [...c.differences, ...g.differences] };
+        const d = this.valueDomainDifferences(def, params);
+        return { passed: c.passed && g.passed && d.length === 0, differences: [...c.differences, ...g.differences, ...d] };
       },
     };
   }

@@ -4,6 +4,9 @@ export interface PropertyDef {
     type: PropertyType;
     required: boolean;
     refType?: string;
+    sourceColumn?: string;
+    displayName?: string;
+    allowedValues?: string[];
 }
 export interface ObjectTypeDef {
     name: string;
