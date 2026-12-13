@@ -1,7 +1,7 @@
 import type { CheckDef, FieldRef } from './model.ts';
 import type { QueryEngine } from './query.ts';
 
-export interface CheckResult { passed: boolean; differences: { rule: string; expected: unknown; actual: unknown }[]; }
+export interface CheckResult { passed: boolean; differences: { rule: string; expected: unknown; actual: unknown; missingSide?: 'left' | 'right'; missingRef?: unknown }[]; }
 
 const resolve = async (ref: FieldRef, params: Record<string, unknown>, engine: QueryEngine): Promise<unknown> => {
   if (ref.source === 'param') return params[ref.paramName ?? ''];
@@ -65,7 +65,12 @@ export async function runChecks(checks: CheckDef[], params: Record<string, unkno
     if (c.kind === 'equals') {
       const left = await resolve(c.left, params, engine);
       const right = await resolve(c.right, params, engine);
-      if (left === undefined || right === undefined || left === null || right === null) { differences.push({ rule: 'equals', expected: 'value present', actual: 'missing' }); continue; }
+      if (left === undefined || left === null || right === undefined || right === null) {
+        const missingSide = (left === undefined || left === null) ? 'left' : 'right';
+        const missingRef = missingSide === 'left' ? c.left : c.right;
+        differences.push({ rule: 'equals', expected: 'value present', actual: 'missing', missingSide, missingRef });
+        continue;
+      }
       if (String(left) !== String(right)) differences.push({ rule: 'equals', expected: right, actual: left });
     } else if (c.kind === 'in-range') {
       const raw = await resolve(c.field, params, engine);

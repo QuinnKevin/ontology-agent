@@ -214,7 +214,7 @@ export function businessError(e) {
             if (d.actual === 'missing') return '目标对象不存在或状态为空,请先核对记录';
             return `状态不符:当前 ${d.actual},只允许 ${d.expected}`;
           }
-          if (d.rule === 'equals' && (d.expected === 'value present' || d.actual === 'missing')) return '缺少可比较的数值,请先确认单据已存在';
+          if (d.rule === 'equals' && (d.expected === 'value present' || d.actual === 'missing')) { const ref = d.missingRef ?? {}; const where = ref.source === 'instance' ? `单据实例(${ref.idParam ?? ref.id ?? ''})上的字段「${ref.prop ?? ''}」` : `参数「${ref.paramName ?? ''}」`; return `缺少可比较的数值:${where}取不到值(字段名与本体定义可能不一致);请先核对记录字段或修正定义`; }
           if (d.rule === 'equals' && d.expected !== undefined && d.actual !== undefined) return `数值不一致(应为 ${d.expected},实际 ${d.actual})`;
           if (d.rule === 'equals') return '数值不一致';
           if (d.rule === 'in-range' && (d.expected === 'value present' || d.actual === 'missing')) return '缺少可比较的数值,请先确认单据已存在';

@@ -69,8 +69,10 @@ export async function runChecks(checks, params, engine) {
         if (c.kind === 'equals') {
             const left = await resolve(c.left, params, engine);
             const right = await resolve(c.right, params, engine);
-            if (left === undefined || right === undefined || left === null || right === null) {
-                differences.push({ rule: 'equals', expected: 'value present', actual: 'missing' });
+            if (left === undefined || left === null || right === undefined || right === null) {
+                const missingSide = (left === undefined || left === null) ? 'left' : 'right';
+                const missingRef = missingSide === 'left' ? c.left : c.right;
+                differences.push({ rule: 'equals', expected: 'value present', actual: 'missing', missingSide, missingRef });
                 continue;
             }
             if (String(left) !== String(right))

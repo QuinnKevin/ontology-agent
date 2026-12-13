@@ -6,6 +6,8 @@ export interface CheckResult {
         rule: string;
         expected: unknown;
         actual: unknown;
+        missingSide?: 'left' | 'right';
+        missingRef?: unknown;
     }[];
 }
 /** 状态机与前置条件守卫(引擎强制):state-transition 的 from 校验 + preconditions 的状态集合校验。 */
