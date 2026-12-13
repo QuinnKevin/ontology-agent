@@ -25,9 +25,16 @@ export function reviewProposal(entries: ProposalEntry[], decisions: ReviewDecisi
     links: [...(current?.links ?? [])],
     actions: [...(current?.actions ?? [])],
   };
-  const upsertObject = (name: string, properties: PropertyDef[]) => {
-    const found = applied.objects.find(o => o.name === name);
-    if (found) found.properties = properties; else applied.objects.push({ name, properties });
+  const upsertObject = (o: ObjectTypeDef) => {
+    const found = applied.objects.find(x => x.name === o.name);
+    const properties = [...(o.properties ?? [])];
+    if (found) {
+      found.properties = properties;
+      if (o.displayName !== undefined) found.displayName = o.displayName;
+      if (o.visibleRoles !== undefined) found.visibleRoles = o.visibleRoles;
+    } else {
+      applied.objects.push({ name: o.name, properties, ...(o.displayName !== undefined ? { displayName: o.displayName } : {}), ...(o.visibleRoles !== undefined ? { visibleRoles: o.visibleRoles } : {}) });
+    }
   };
   const mergeProperty = (p: { object: string; property: PropertyDef }) => {
     const obj = applied.objects.find(o => o.name === p.object);
@@ -54,7 +61,7 @@ export function reviewProposal(entries: ProposalEntry[], decisions: ReviewDecisi
       if (seenNames.has(o.name)) { errors.push(`duplicate-object: ${o.name}`); continue; }
       seenNames.add(o.name);
       changes.push({ id: e.id, decision: 'accept', before: e.status === 'modified' ? e.content : beforeOf('object', o.name), after: o });
-      upsertObject(o.name, [...(o.properties ?? [])]);
+      upsertObject(o);
     } else if (e.kind === 'property') {
       const p = content as unknown as { object: string; property: PropertyDef };
       changes.push({ id: e.id, decision: 'accept', before: applied.objects.find(o => o.name === p.object)?.properties.find(x => x.name === p.property.name), after: p.property });

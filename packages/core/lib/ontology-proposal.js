@@ -35,12 +35,19 @@ export function reviewProposal(entries, decisions, current) {
         links: [...(current?.links ?? [])],
         actions: [...(current?.actions ?? [])],
     };
-    const upsertObject = (name, properties) => {
-        const found = applied.objects.find(o => o.name === name);
-        if (found)
+    const upsertObject = (o) => {
+        const found = applied.objects.find(x => x.name === o.name);
+        const properties = [...(o.properties ?? [])];
+        if (found) {
             found.properties = properties;
-        else
-            applied.objects.push({ name, properties });
+            if (o.displayName !== undefined)
+                found.displayName = o.displayName;
+            if (o.visibleRoles !== undefined)
+                found.visibleRoles = o.visibleRoles;
+        }
+        else {
+            applied.objects.push({ name: o.name, properties, ...(o.displayName !== undefined ? { displayName: o.displayName } : {}), ...(o.visibleRoles !== undefined ? { visibleRoles: o.visibleRoles } : {}) });
+        }
     };
     const mergeProperty = (p) => {
         const obj = applied.objects.find(o => o.name === p.object);
@@ -78,7 +85,7 @@ export function reviewProposal(entries, decisions, current) {
             }
             seenNames.add(o.name);
             changes.push({ id: e.id, decision: 'accept', before: e.status === 'modified' ? e.content : beforeOf('object', o.name), after: o });
-            upsertObject(o.name, [...(o.properties ?? [])]);
+            upsertObject(o);
         }
         else if (e.kind === 'property') {
             const p = content;
