@@ -4,7 +4,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
-import { notifySubmitter, buildNotifyMessage, applyApproval } from '../src/tool-handlers.js';
+import { notifySubmitter, buildNotifyMessage, applyApproval, createNotifyCoalescer } from '../src/tool-handlers.js';
 // @ts-expect-error index.js(宿主入口)没有随包声明文件,测试直接按运行时契约使用。
 import { apply } from '../index.js';
 import type { OntologyDef, RoleDef } from '@agent-platform/core';
@@ -15,6 +15,8 @@ const B2B: OntologyDef = {
   actions: [{ name: 'create-quotation', objectType: 'kefu', params: [], checks: [], level: 'internal-write', functions: [] }],
 };
 const ROLES: RoleDef[] = [{ name: 'sales', objectGrants: { kefu: { rowFilter: { owner: 'A' } } }, actionGrants: ['create-quotation'] }];
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 interface Delivery {
   kind: 'followup' | 'splice';
@@ -193,7 +195,75 @@ test('applyApproval notifies the submitter after allowed-once and rejected', asy
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('review-candidate route notifies the submitting session on approve and reject', async () => {
+test('createNotifyCoalescer merges multiple queues in one window into one send', async () => {
+  const sends: [string, string][] = [];
+  const c = createNotifyCoalescer((sid, text) => sends.push([sid, text]), 5);
+  try {
+    c.queue('session-A', '候选 X 已批准');
+    c.queue('session-A', '候选 Y 已被驳回:原因');
+    c.queue('session-A', '2 条定义候选已批准生效');
+    await sleep(60);
+    assert.equal(sends.length, 1);
+    assert.equal(sends[0][0], 'session-A');
+    assert.equal(sends[0][1], '- 候选 X 已批准\n- 候选 Y 已被驳回:原因\n- 2 条定义候选已批准生效');
+  } finally { c.dispose(); }
+});
+
+test('createNotifyCoalescer sends again after the window ends (new window per batch)', async () => {
+  const sends: [string, string][] = [];
+  const c = createNotifyCoalescer((sid, text) => sends.push([sid, text]), 5);
+  try {
+    c.queue('session-A', '第一批:候选已批准');
+    await sleep(60);
+    c.queue('session-A', '第二批:定义已生效');
+    await sleep(60);
+    assert.equal(sends.length, 2);
+    assert.equal(sends[0][1], '- 第一批:候选已批准');
+    assert.equal(sends[1][1], '- 第二批:定义已生效');
+  } finally { c.dispose(); }
+});
+
+test('createNotifyCoalescer restarts the timer on each queue (sliding window)', async () => {
+  const sends: [string, string][] = [];
+  const c = createNotifyCoalescer((sid, text) => sends.push([sid, text]), 20);
+  try {
+    c.queue('session-A', '第一条');
+    await sleep(8);
+    c.queue('session-A', '第二条');
+    await sleep(60);
+    assert.equal(sends.length, 1);
+    assert.equal(sends[0][1], '- 第一条\n- 第二条');
+  } finally { c.dispose(); }
+});
+
+test('createNotifyCoalescer keeps different sessions independent', async () => {
+  const sends: [string, string][] = [];
+  const c = createNotifyCoalescer((sid, text) => sends.push([sid, text]), 5);
+  try {
+    c.queue('session-A', 'A 的通知');
+    c.queue('session-B', 'B 的通知');
+    c.queue('session-B', 'B 的另一条');
+    await sleep(60);
+    assert.equal(sends.length, 2);
+    const a = sends.find(([sid]) => sid === 'session-A');
+    const b = sends.find(([sid]) => sid === 'session-B');
+    assert.equal(a?.[1], '- A 的通知');
+    assert.equal(b?.[1], '- B 的通知\n- B 的另一条');
+  } finally { c.dispose(); }
+});
+
+test('createNotifyCoalescer dispose clears timers and drops pending without sending', async () => {
+  const sends: [string, string][] = [];
+  const c = createNotifyCoalescer((sid, text) => sends.push([sid, text]), 5);
+  c.queue('session-A', '不应发送');
+  c.dispose();
+  c.queue('session-A', '已销毁,不再入队');
+  await sleep(60);
+  assert.equal(sends.length, 0);
+});
+
+test('review-candidate route coalesces notifications into one followup per window', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const dir = await mkdtemp(join(tmpdir(), 'nroute-'));
   try {
     const seedSvc = new OntologyService({ dataDir: dir, roles: ROLES });
@@ -202,39 +272,40 @@ test('review-candidate route notifies the submitting session on approve and reje
     const seen: string[] = [];
     const { tools, routes, dispose } = makeHarness(recordingAgents(deliveries, seen), dir);
     try {
-      const submitTool = tools.find((t: any) => t.name === 'ontology_submit_candidate');
+      const submitTool = tools.find((x: any) => x.name === 'ontology_submit_candidate');
       const reviewRoute = routes.find((r: any) => r.path === '/api/agent-platform/review-candidate');
       assert.ok(submitTool && reviewRoute);
       const url = 'http://localhost/api/agent-platform/review-candidate';
-      // 批准 → 执行成功 → followup 通知「已被批准并执行」。
+      // 窗口内:批准一条 + 驳回一条 + 一条存量无会话 → 到点只发一条 followup(两行)。
       const sub = await submitTool.execute({ action: 'create-quotation', params: { name: 'Q1' }, evidence: [{ ref: 'kefu:C-1' }], reasoning: '报价' }, { agent: { id: 'session-A' } });
       const res = await reviewRoute.fetch(post(url, { candidate_id: sub.candidate_id, decision: 'approve' }));
-      const body = await res.json();
-      assert.equal(body.ok, true);
-      assert.equal(body.status, 'succeeded');
-      assert.equal(deliveries.length, 1);
-      assert.equal(deliveries[0].kind, 'followup');
-      assert.match(deliveries[0].message.content[0].text, /候选 .* 已被批准并执行/);
-      assert.ok(seen.includes('session-A'));
-      // 驳回 → 通知「已被驳回:原因」。
+      assert.equal((await res.json()).ok, true);
       const sub2 = await submitTool.execute({ action: 'create-quotation', params: { name: 'Q2' }, evidence: [{ ref: 'kefu:C-1' }], reasoning: '报价2' }, { agent: { id: 'session-A' } });
       const res2 = await reviewRoute.fetch(post(url, { candidate_id: sub2.candidate_id, decision: 'reject', reason: '价格不对' }));
-      const body2 = await res2.json();
-      assert.equal(body2.ok, true);
-      assert.equal(deliveries.length, 2);
-      assert.equal(deliveries[1].kind, 'followup');
-      assert.match(deliveries[1].message.content[0].text, /已被驳回:价格不对/);
-      // 存量数据(无提交方会话):审批照常返回成功,不投递。
+      assert.equal((await res2.json()).ok, true);
       const sub3 = await submitTool.execute({ action: 'create-quotation', params: { name: 'Q3' }, evidence: [{ ref: 'kefu:C-1' }], reasoning: '报价3' }, {});
       const res3 = await reviewRoute.fetch(post(url, { candidate_id: sub3.candidate_id, decision: 'reject', reason: '作废' }));
-      const body3 = await res3.json();
-      assert.equal(body3.ok, true);
+      assert.equal((await res3.json()).ok, true);
+      await t.mock.timers.tick(20_001);
+      assert.equal(deliveries.length, 1);
+      assert.equal(deliveries[0].kind, 'followup');
+      const text = deliveries[0].message.content[0].text;
+      assert.match(text, /^- 你在本体工作台提交的候选 .* 已被批准并执行/m);
+      assert.match(text, /^- 你在本体工作台提交的候选 .* 已被驳回:价格不对/m);
+      assert.ok(!text.includes('作废'), '存量无提交方会话的候选不应入队');
+      assert.ok(seen.includes('session-A'));
+      // 窗口结束后新的审批再发一条。
+      const sub4 = await submitTool.execute({ action: 'create-quotation', params: { name: 'Q4' }, evidence: [{ ref: 'kefu:C-1' }], reasoning: '报价4' }, { agent: { id: 'session-A' } });
+      await reviewRoute.fetch(post(url, { candidate_id: sub4.candidate_id, decision: 'approve' }));
+      await t.mock.timers.tick(20_001);
       assert.equal(deliveries.length, 2);
+      assert.match(deliveries[1].message.content[0].text, /已被批准并执行/);
     } finally { dispose(); }
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('review-definitions route batches notifications per submitting session', async () => {
+test('review-definitions route batches per session then coalesces per window', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const dir = await mkdtemp(join(tmpdir(), 'ndefroute-'));
   try {
     const seedSvc = new OntologyService({ dataDir: dir, roles: ROLES });
@@ -244,7 +315,7 @@ test('review-definitions route batches notifications per submitting session', as
     const { tools, routes, dispose } = makeHarness(recordingAgents(deliveries, seen), dir);
     try {
       const modeRoute = routes.find((r: any) => r.path === '/api/agent-platform/switch-mode');
-      const proposeTool = tools.find((t: any) => t.name === 'ontology_propose_definition');
+      const proposeTool = tools.find((x: any) => x.name === 'ontology_propose_definition');
       const reviewDefs = routes.find((r: any) => r.path === '/api/agent-platform/review-definitions');
       assert.ok(modeRoute && proposeTool && reviewDefs);
       await modeRoute.fetch(post('http://localhost/api/agent-platform/switch-mode', { mode: 'admin' }));
@@ -268,43 +339,48 @@ test('review-definitions route batches notifications per submitting session', as
       const body = await res.json();
       assert.equal(body.ok, true);
       assert.deepEqual(body.errors, []);
-      // 同一提交方会话只发一条汇总:session-B 一条、session-C 一条,共两条 followup。
+      // 窗口到点:每个提交方会话各一条汇总 followup。
+      await t.mock.timers.tick(20_001);
       assert.equal(deliveries.length, 2);
       assert.ok(deliveries.every(d => d.kind === 'followup'));
       const b = deliveries.find(d => d.message.content[0].text.includes('1 条定义候选已批准生效'));
       assert.ok(b, 'session-B summary should cover the accepted decision');
+      assert.match(b.message.content[0].text, /^- 你在本体工作台提交的 /);
       assert.match(b.message.content[0].text, /1 条被驳回:d2\(暂不需要\)/);
-      assert.match(b.message.content[0].text, /^你在本体工作台提交的 /);
       const c = deliveries.find(d => d.message.content[0].text.includes('d3'));
       assert.ok(c, 'session-C summary should cover the rejected decision');
       assert.match(c.message.content[0].text, /1 条被驳回:d3\(不需要\)/);
       assert.ok(seen.includes('session-B') && seen.includes('session-C'));
-      // 整体失败(部分决定未生效)时不通知:驳回缺原因会导致 errors 非空。
+      // 整体失败(部分决定未生效)时不通知:再 tick 也无新增。
       const res2 = await reviewDefs.fetch(post('http://localhost/api/agent-platform/review-definitions', {
         decisions: [{ id: 'd9', decision: 'reject', reason: '无此条目' }],
       }));
       const body2 = await res2.json();
       assert.equal(body2.ok, true);
       assert.notEqual(body2.errors.length, 0);
+      await t.mock.timers.tick(20_001);
       assert.equal(deliveries.length, 2);
     } finally { dispose(); }
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('routes stay healthy when the agents lookup misses or breaks', async () => {
+test('routes stay healthy when the agents lookup misses or breaks', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const dir = await mkdtemp(join(tmpdir(), 'nmiss-'));
   try {
     const seedSvc = new OntologyService({ dataDir: dir, roles: ROLES });
     await seedSvc.saveOntology(B2B);
     const { tools, routes, dispose } = makeHarness({ get: () => undefined }, dir);
     try {
-      const submitTool = tools.find((t: any) => t.name === 'ontology_submit_candidate');
+      const submitTool = tools.find((x: any) => x.name === 'ontology_submit_candidate');
       const reviewRoute = routes.find((r: any) => r.path === '/api/agent-platform/review-candidate');
       const sub = await submitTool.execute({ action: 'create-quotation', params: { name: 'Q9' }, evidence: [{ ref: 'kefu:C-1' }], reasoning: '报价' }, { agent: { id: 'session-A' } });
       const res = await reviewRoute.fetch(post('http://localhost/api/agent-platform/review-candidate', { candidate_id: sub.candidate_id, decision: 'approve' }));
       const body = await res.json();
       assert.equal(body.ok, true);
       assert.equal(body.status, 'succeeded');
+      // 窗口到期时 agents 未命中也不影响路由本身。
+      await t.mock.timers.tick(20_001);
     } finally { dispose(); }
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

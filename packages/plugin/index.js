@@ -1,7 +1,7 @@
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
-import { handleQuery, handleListCandidates, handleGetCandidate, applyApproval, buildSnapshot, notifySubmitter } from './src/tool-handlers.js'
+import { handleQuery, handleListCandidates, handleGetCandidate, applyApproval, buildSnapshot, notifySubmitter, createNotifyCoalescer } from './src/tool-handlers.js'
 import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatDefinitionReview, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError, buildLabelMap } from './src/business-format.js'
 import { validateDefinitionEntries } from './src/scenario-loader.js'
 import { fileURLToPath } from 'node:url'
@@ -30,10 +30,13 @@ export function apply(ctx, config) {
   const offCreated = ctx.on('agent/created', (agent) => { currentAgent = agent; });
 
   // 审批后通知提交方会话:宿主侧 agents 注册表按会话 id 取 live agent,
-  // inbox.splice('next-turn',0,0,[msg]) durable 投递下一条用户输入并唤醒 agent。
+  // agent.followup(msg) 投递下一条用户输入并立刻唤醒 agent(参考 dsh-schedule 的 send()。
   // 审批方会话 id 从 HTTP 路由侧拿不到(精确 fetch 路由只有 Request),同会话保护跳过。
   const agentsLookup = (sessionId) => { try { return ctx.agents?.get(sessionId); } catch { return undefined; } };
   const notifySubmitterAgent = (sessionId, text, approverSessionId) => notifySubmitter(agentsLookup, sessionId, text, approverSessionId);
+  // 通知合并窗口:同一提交方会话 20 秒内的全部审批(候选与定义)合并为一条通知,
+  // 避免「审批一次发一条」过碎;窗口到点只发送已入队的部分,新到达自动开新窗。
+  const notifyCoalescer = createNotifyCoalescer((sessionId, text) => notifySubmitterAgent(sessionId, text), 20_000);
 
   const disposers = [
     ctx.tools.register(defineTool({
@@ -94,13 +97,13 @@ export function apply(ctx, config) {
               const resultText = executed.status === 'succeeded'
                 ? `已被批准并执行:${JSON.stringify(executed.changes ?? [])}`
                 : `已被批准,但执行失败:${executed.error ?? '未知错误'}`;
-              notifySubmitterAgent(c?.submitterSession, `你在本体工作台提交的候选 ${body.candidate_id} ${resultText}`);
+              notifyCoalescer.queue(c?.submitterSession, `你在本体工作台提交的候选 ${body.candidate_id} ${resultText}`);
               return Response.json({ ok: true, status: executed.status, changes: executed.changes });
             }
             const reason = body.reason ?? '工作台驳回';
             await svc.reject(body.candidate_id, svc.currentRole, reason);
             const c = (await svc.listCandidates()).find(x => x.id === body.candidate_id);
-            notifySubmitterAgent(c?.submitterSession, `你在本体工作台提交的候选 ${body.candidate_id} 已被驳回:${reason}`);
+            notifyCoalescer.queue(c?.submitterSession, `你在本体工作台提交的候选 ${body.candidate_id} 已被驳回:${reason}`);
             return Response.json({ ok: true, status: 'rejected' });
           } catch (e) { return Response.json({ ok: false, error: businessError(e) }); }
         },
@@ -129,7 +132,7 @@ export function apply(ctx, config) {
                 const parts = [];
                 if (bucket.accepted.length > 0) parts.push(`${bucket.accepted.length} 条定义候选已批准生效`);
                 if (bucket.rejected.length > 0) parts.push(`${bucket.rejected.length} 条被驳回:${bucket.rejected.map(x => `${x.id}(${x.reason})`).join('、')}`);
-                notifySubmitterAgent(sid, `你在本体工作台提交的 ${parts.join(';')}`);
+                notifyCoalescer.queue(sid, `你在本体工作台提交的 ${parts.join(';')}`);
               }
             }
             return Response.json({ ok: true, errors: r.errors, applied: r.changes.length });
@@ -259,5 +262,5 @@ export function apply(ctx, config) {
       },
     })),
   ];
-  return () => { offCreated(); disposeService(); for (const d of disposers) d(); };
+  return () => { offCreated(); disposeService(); notifyCoalescer.dispose(); for (const d of disposers) d(); };
 }

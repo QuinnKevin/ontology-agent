@@ -92,6 +92,44 @@ export function notifySubmitter(agentsLookup, sessionId, text, approverSessionId
   } catch { return false; }
 }
 
+/**
+ * 通知合并器(纯函数,无宿主依赖):同一提交方会话在 windowMs 窗口内的全部通知
+ * 合并为一条发送——窗口到点只发送已入队的部分(每行一条,前缀「- 」),之后
+ * 新到达自动开新窗、再发一条;不同会话各自独立窗口与计时。每次 queue 重新
+ * 启动该会话的计时器(滑动窗口)。send 的签名与 notifySubmitter 一致:
+ * (sessionId, text) => void。dispose() 清理全部计时器并丢弃待发内容。
+ */
+export function createNotifyCoalescer(send, windowMs = 20_000) {
+  const pending = new Map();
+  const timers = new Map();
+  let disposed = false;
+  const flush = (sessionId) => {
+    timers.delete(sessionId);
+    const lines = pending.get(sessionId);
+    if (!lines || lines.length === 0) return;
+    pending.delete(sessionId);
+    const combined = lines.map((t) => '- ' + t).join('\n');
+    try { send(sessionId, combined); } catch { /* 通知失败不影响审批主流程 */ }
+  };
+  return {
+    queue(sessionId, text) {
+      if (disposed || !sessionId || typeof sessionId !== 'string' || !text) return;
+      const lines = pending.get(sessionId) ?? [];
+      lines.push(String(text));
+      pending.set(sessionId, lines);
+      const existing = timers.get(sessionId);
+      if (existing) clearTimeout(existing);
+      timers.set(sessionId, setTimeout(() => flush(sessionId), windowMs));
+    },
+    dispose() {
+      disposed = true;
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+      pending.clear();
+    },
+  };
+}
+
 /** 审批结果 → 候选状态迁移(纯函数)。outcome 为 DSH 审批缝隙的四类结果。 */
 export async function applyApproval(svc, candidateId, role, outcome, reason, notify) {
   if (outcome === 'allowed-once') {

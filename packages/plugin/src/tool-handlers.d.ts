@@ -7,5 +7,7 @@ export function handleListCandidates(args: unknown, svc: OntologyService): Promi
 export function applyApproval(svc: OntologyService, candidateId: string, role: string, outcome: string, reason?: string, notify?: (sessionId: string | undefined, text: string) => unknown): Promise<{ candidate_id: string; outcome: string; status: string; note?: string }>;
 export function buildNotifyMessage(text: string): { id: string; role: string; source: { kind: string }; content: { type: string; text: string }[] };
 export function notifySubmitter(agentsLookup: (sessionId: string) => unknown, sessionId: string | undefined, text: string, approverSessionId?: string): boolean;
+export interface NotifyCoalescer { queue(sessionId: string | undefined, text: string): void; dispose(): void; }
+export function createNotifyCoalescer(send: (sessionId: string, text: string) => unknown, windowMs?: number): NotifyCoalescer;
 export function checkEvidence(evidence: { ref: string; note?: string }[] | undefined): { status: string; note: string } | null;
 export function handleProposeDefinition(args: { entries?: { id: string; kind: string; content: unknown; evidence?: string }[] }, svc: OntologyService): Promise<{ proposed_ids: string[] }>;
