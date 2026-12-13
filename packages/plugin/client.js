@@ -62,6 +62,14 @@ window.__ModuleLoader__.load({
         jsx.jsx("span", { style: small, children: "模式:" }),
         ["business", "admin"].map(md => jsx.jsx("button", { key: md, onClick: () => post("/api/agent-platform/switch-mode", { mode: md }).then(reload), style: { ...btn, fontWeight: m.mode === md ? "700" : "400" }, children: md === "admin" ? "本体管理" : "业务" })),
       ] });
+      const LAYER_TEXT = { proposal: "提案", decision: "决策", execution: "执行" };
+      const auditRows = (snap?.audit ?? []).map(r => {
+        const d = r.detail ?? {};
+        const what = d.action ?? (d.decision === "approve" ? "批准" : d.decision === "reject" ? "驳回" : (d.before !== undefined || d.after !== undefined ? "本体定义调整" : "记录"));
+        const when = String(r.at ?? "").replace("T", " ").slice(0, 16);
+        return jsx.jsx("div", { key: r.id ?? when + Math.random(), style: card, children: jsx.jsx("div", { style: small, children: when + " · " + (LAYER_TEXT[r.layer] ?? r.layer) + " · " + (r.actor ?? "") + " · " + what }) });
+      });
+      const auditView = auditRows.length ? auditRows : jsx.jsx("div", { style: small, children: "暂无审计记录。" });
       const actionsView = m.actions.map(a => jsx.jsx("div", { key: a.name, style: card, children: [
         jsx.jsx("div", { style: head, children: a.name + " · 作用于 " + a.objectType }),
         jsx.jsx("div", { style: small, children: "等级 " + a.levelText + (a.approvalRoles.length ? " · 建议批准 " + a.approvalRoles.join("/") : "") + (a.affected.length ? " · 影响 " + a.affected.map(x => x.objectType).join("/") : "") }),
@@ -75,8 +83,9 @@ window.__ModuleLoader__.load({
           jsx.jsx("button", { onClick: () => setView("links"), style: tabStyle("links"), children: "关系" }),
           jsx.jsx("button", { onClick: () => setView("actions"), style: tabStyle("actions"), children: "动作" }),
           jsx.jsx("button", { onClick: () => setView("review"), style: tabStyle("review"), children: "审核队列" }),
+          jsx.jsx("button", { onClick: () => setView("audit"), style: tabStyle("audit"), children: "审计" }),
         ] }),
-        view === "objects" ? objectsView : view === "links" ? linksView : view === "actions" ? actionsView : reviewView,
+        view === "objects" ? objectsView : view === "links" ? linksView : view === "actions" ? actionsView : view === "review" ? reviewView : auditView,
       ] });
     };
     return {

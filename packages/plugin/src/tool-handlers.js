@@ -26,6 +26,7 @@ export async function buildSnapshot(svc) {
     candidates: await svc.listCandidates(),
     current_role: svc.currentRole,
     mode: svc.mode,
+    audit: (await svc.auditQuery({})).slice(-50),
   };
 }
 
