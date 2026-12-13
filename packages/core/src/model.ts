@@ -1,13 +1,13 @@
 export type PropertyType = 'text' | 'number' | 'money' | 'date' | 'reference';
 export interface PropertyDef { name: string; type: PropertyType; required: boolean; refType?: string; sourceColumn?: string; displayName?: string; allowedValues?: string[]; }
-export interface ObjectTypeDef { name: string; properties: PropertyDef[]; }
+export interface ObjectTypeDef { name: string; properties: PropertyDef[]; visibleRoles?: string[]; displayName?: string; }
 export interface LinkDef { name: string; from: string; to: string; cardinality: '1:1' | '1:N' | 'N:M'; }
 export type ConsequenceLevel = 'read' | 'internal-write' | 'external-effect';
 export interface FieldRef { source: 'param' | 'instance'; paramName?: string; type?: string; id?: string; idParam?: string; prop?: string; }
 export type CheckDef = { kind: 'equals'; left: FieldRef; right: FieldRef } | { kind: 'in-range'; field: FieldRef; min?: number; max?: number };
 export interface ParamDef { name: string; type: PropertyType; required: boolean; }
 export type ActionFunction = 'create-instance' | 'update-instance' | { fn: 'create-instance' | 'update-instance'; objectType?: string; idParam?: string; props?: Record<string, unknown> } | { fn: 'state-transition'; objectType?: string; idParam: string; field?: string; from?: string[]; to: string } | { fn: 'calculate'; field: string; op: 'multiply' | 'add'; a: { param?: string; value?: string | number }; b: { param?: string; value?: string | number } } | { fn: 'fill-default'; param: string; value: unknown };
-export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: ActionFunction[]; affected?: { objectType: string; idParam: string }[]; preconditions?: { objectType: string; idParam: string; field: string; in: string[] }[]; }
+export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: ActionFunction[]; affected?: { objectType: string; idParam: string }[]; preconditions?: { objectType: string; idParam: string; field: string; in: string[] }[]; approvalRoles?: string[]; }
 export interface OntologyDef { objects: ObjectTypeDef[]; links: LinkDef[]; actions: ActionDef[]; }
 
 const VALID_LEVELS: ConsequenceLevel[] = ['read', 'internal-write', 'external-effect'];
@@ -30,6 +30,7 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
       if (p.sourceColumn !== undefined && typeof p.sourceColumn !== 'string') errors.push(`invalid-property: ${o.name}.${p.name}: sourceColumn must be string`);
       if (p.displayName !== undefined && typeof p.displayName !== 'string') errors.push(`invalid-property: ${o.name}.${p.name}: displayName must be string`);
     }
+    if (o.visibleRoles !== undefined && (!Array.isArray(o.visibleRoles) || o.visibleRoles.some(x => typeof x !== 'string'))) errors.push(`visible-roles: ${o.name}: must be string array`);
   }
   for (const l of def.links) {
     if (!seen.has(l.from)) errors.push(`link-endpoint-missing: ${l.name}: from ${l.from}`);
@@ -75,6 +76,7 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
     for (const pc of a.preconditions ?? []) {
       if (typeof pc !== 'object' || pc === null || !seen.has(pc.objectType) || typeof pc.idParam !== 'string' || !pc.idParam.trim() || typeof pc.field !== 'string' || !Array.isArray(pc.in) || pc.in.some(x => typeof x !== 'string')) errors.push(`invalid-precondition: ${a.name}: ${JSON.stringify(pc)}`);
     }
+    if (a.approvalRoles !== undefined && (!Array.isArray(a.approvalRoles) || a.approvalRoles.some(x => typeof x !== 'string'))) errors.push(`approval-roles: ${a.name}: must be string array`);
   }
   return { errors };
 }

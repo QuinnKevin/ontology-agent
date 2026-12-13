@@ -23,6 +23,8 @@ export function validateOntology(def) {
             if (p.displayName !== undefined && typeof p.displayName !== 'string')
                 errors.push(`invalid-property: ${o.name}.${p.name}: displayName must be string`);
         }
+        if (o.visibleRoles !== undefined && (!Array.isArray(o.visibleRoles) || o.visibleRoles.some(x => typeof x !== 'string')))
+            errors.push(`visible-roles: ${o.name}: must be string array`);
     }
     for (const l of def.links) {
         if (!seen.has(l.from))
@@ -91,6 +93,8 @@ export function validateOntology(def) {
             if (typeof pc !== 'object' || pc === null || !seen.has(pc.objectType) || typeof pc.idParam !== 'string' || !pc.idParam.trim() || typeof pc.field !== 'string' || !Array.isArray(pc.in) || pc.in.some(x => typeof x !== 'string'))
                 errors.push(`invalid-precondition: ${a.name}: ${JSON.stringify(pc)}`);
         }
+        if (a.approvalRoles !== undefined && (!Array.isArray(a.approvalRoles) || a.approvalRoles.some(x => typeof x !== 'string')))
+            errors.push(`approval-roles: ${a.name}: must be string array`);
     }
     return { errors };
 }

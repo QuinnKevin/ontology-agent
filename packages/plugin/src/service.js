@@ -31,7 +31,7 @@ export class OntologyService {
     this.storage = await openStorage(this.dataDir);
     this.ontology = await this.storage.loadOntology();
     this.engine = createQueryEngine(this.storage);
-    this.perms = createPermissions(this.opts.roles ?? []);
+    this.refreshPermissions();
     this.audit = await createAuditLog(this.storage);
     this.queue = createCandidateQueue(this.storage, this.queueOpts());
     this.definitionFile = this.dataDir + '/definition-proposals.json';
@@ -48,9 +48,22 @@ export class OntologyService {
     }
     return diffs;
   }
+  refreshPermissions() {
+    const onto = this.ontology;
+    const roles = (this.opts.roles ?? []).map(r => {
+      const actionGrants = [...(r.actionGrants ?? [])];
+      for (const a of onto?.actions ?? []) if (a.approvalRoles?.includes(r.name)) actionGrants.push(a.name);
+      const objectGrants = { ...(r.objectGrants ?? {}) };
+      for (const o of onto?.objects ?? []) {
+        if (o.visibleRoles?.length) { if (o.visibleRoles.includes(r.name)) objectGrants[o.name] = objectGrants[o.name] ?? {}; else delete objectGrants[o.name]; }
+      }
+      return { name: r.name, objectGrants, actionGrants };
+    });
+    this.perms = createPermissions(roles);
+  }
   canApproveWithFallback(actor, action) {
     const roles = this.opts.roles ?? [];
-    const anyGranted = roles.some(r => (r.actionGrants ?? []).includes(action));
+    const anyGranted = roles.some(r => (r.actionGrants ?? []).includes(action)) || (this.ontology?.actions.find(a => a.name === action)?.approvalRoles?.length ?? 0) > 0;
     if (anyGranted) return this.perms.canApprove(actor, action);
     const def = this.ontology?.actions.find(a => a.name === action);
     if (!def) return false;
@@ -75,7 +88,7 @@ export class OntologyService {
   }
   async ready() { await this.readyP; }
   async loadOntology() { await this.ready(); return this.storage.loadOntology(); }
-  async saveOntology(def) { await this.ready(); await this.storage.saveOntology(def); this.ontology = def; }
+  async saveOntology(def) { await this.ready(); await this.storage.saveOntology(def); this.ontology = def; this.refreshPermissions(); }
   async importCsv(csvText, mapping, targetType, def) { await this.ready(); return importCsv(csvText, mapping, this.storage, targetType, def ?? this.ontology ?? undefined); }
   async query(type, filter, role) {
     await this.ready();
@@ -164,6 +177,7 @@ export class OntologyService {
     const empty = { objects: [], links: [], actions: [] };
     await this.storage.saveOntology(empty);
     this.ontology = empty;
+    this.refreshPermissions();
     this.definitionProposals = [];
   }
   async loadScenario(scenarioDir) {
@@ -234,6 +248,7 @@ export class OntologyService {
     if (errors.length === 0) {
       await this.storage.saveOntology(applied);
       this.ontology = applied;
+      this.refreshPermissions();
       this.definitionProposals = reviewed.filter(e => e.status === 'pending');
       await writeFile(this.definitionFile, JSON.stringify(this.definitionProposals));
       for (const ch of changes) {

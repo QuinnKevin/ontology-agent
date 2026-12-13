@@ -60,8 +60,9 @@ export function apply(ctx, config) {
           if (!agent) return { candidate_id: id, outcome: 'unavailable', status: 'pending' };
           const evMap = await resolveEvidence(args.evidence ?? [], svc, role());
           const evText = formatEvidence(args.evidence ?? [], (t, id) => evMap.get(`${t}:${id}`) ?? null);
-          const allowedRoles = (svc.opts?.roles ?? []).filter(r => (r.actionGrants ?? []).includes(args.action)).map(r => ROLE_LABELS[r.name] ?? r.name);
-          const actionDef = svc.ontology?.actions?.find(a => a.name === args.action);
+          const actionDef0 = svc.ontology?.actions?.find(a => a.name === args.action);
+          const allowedRoles = [...new Set([...(svc.opts?.roles ?? []).filter(r => (r.actionGrants ?? []).includes(args.action)).map(r => r.name), ...(actionDef0?.approvalRoles ?? [])])].map(n => ROLE_LABELS[n] ?? n);
+          const actionDef = actionDef0;
           const roleHint = allowedRoles.length > 0 ? `,需${allowedRoles.join('/')}批准` : actionDef?.level === 'external-effect' ? ',未配置精确授权,按分级需财务批准' : ',未配置精确授权,按分级当前身份可批';
           const outcome = await ctx.approval.request({ agent, toolName: 'ontology_submit_candidate', reason: `候选:动作「${args.action}」,理由:${args.reasoning ?? ''}${evText ? `,依据:${evText}` : ''}${roleHint},当前身份:${ROLE_LABELS[role()] ?? role()}。请批准或拒绝。` });
           const approved = await applyApproval(svc, id, role(), outcome);

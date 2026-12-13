@@ -11,6 +11,8 @@ export interface PropertyDef {
 export interface ObjectTypeDef {
     name: string;
     properties: PropertyDef[];
+    visibleRoles?: string[];
+    displayName?: string;
 }
 export interface LinkDef {
     name: string;
@@ -88,6 +90,7 @@ export interface ActionDef {
         field: string;
         in: string[];
     }[];
+    approvalRoles?: string[];
 }
 export interface OntologyDef {
     objects: ObjectTypeDef[];
