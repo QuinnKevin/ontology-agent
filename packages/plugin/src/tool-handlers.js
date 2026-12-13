@@ -17,11 +17,18 @@ export async function handleSubmitCandidate(args, svc) {
   return { candidate_id: id, status: 'pending', note: '候选已提交,等待用户在审核界面确认;你无权执行' };
 }
 
-/** 工作台快照(只读):本体、待批定义、待批候选、当前身份与模式。 */
+/** 工作台快照(只读):本体、实例数据(按当前身份过滤)、待批定义、待批候选、当前身份与模式、审计。 */
 export async function buildSnapshot(svc) {
   await svc.ready();
+  const ontology = await svc.loadOntology();
+  const data = [];
+  for (const o of ontology?.objects ?? []) {
+    const rows = await svc.query(o.name, {}, svc.currentRole);
+    data.push({ objectType: o.name, count: rows.length, rows: rows.slice(0, 20) });
+  }
   return {
-    ontology: await svc.loadOntology(),
+    ontology,
+    data,
     pending_definitions: await svc.listDefinitionProposals(),
     candidates: await svc.listCandidates(),
     current_role: svc.currentRole,
