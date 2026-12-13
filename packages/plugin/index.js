@@ -199,7 +199,14 @@ export function apply(ctx, config) {
         try {
           const mode = args.mode ?? 'load';
           if (mode !== 'preview' && svc.mode !== 'admin') return { mode, outcome: 'business-mode', errors: [], ids: [], imports: [], errorText: '当前是业务模式:载入/清空/重置演示场景属于本体管理操作,请用户在本体工作台页面切换到本体管理模式后再操作(对话中不切换)。预览不受限制。' };
-          if (mode === 'reset') { await svc.resetAll(); return { mode: 'reset', reset_done: true, imports: [], errors: [], ids: [] }; }
+          if (mode === 'reset') {
+            const agentR = exec.agent ?? currentAgent;
+            if (agentR) {
+              const outcomeR = await ctx.approval.request({ agent: agentR, toolName: 'ontology_load_scenario', reason: '将清空平台全部业务数据(不可撤销,本体定义保留)。请确认。' });
+              if (outcomeR !== 'allowed-once') return { mode: 'reset', reset_done: false, imports: [], errors: [], ids: [], outcome: outcomeR };
+            }
+            await svc.resetAll(); return { mode: 'reset', reset_done: true, imports: [], errors: [], ids: [], outcome: 'allowed-once' };
+          }
           if (mode === 'preview') { const pv = await svc.previewScenario(scenarioDir + '/demo-data'); return { mode: 'preview', tables: pv.tables, domainNote: pv.domainNote }; }
           if (mode === 'import') {
             const agent0 = exec.agent ?? currentAgent;
