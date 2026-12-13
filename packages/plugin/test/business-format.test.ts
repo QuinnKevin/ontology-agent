@@ -84,3 +84,15 @@ test('businessError covers requires-evidence and drops raw English', () => {
   const pe = businessError(new PermissionError('actor sales cannot approve create-quotation'));
   assert.ok(!pe.includes('cannot') && !pe.includes('actor'));
 });
+
+test('formatAudit renders definition-change decisions and proposal params', () => {
+  const text = formatAudit([
+    { layer: 'proposal', objectType: 'baojia', actor: 'agent', at: '2026-12-13T01:00:00Z', detail: { action: 'create-quotation', reasoning: '演示报价', params: { amount: '100.00' }, evidence: [{ ref: '订单 SO-1' }] } },
+    { layer: 'decision', objectType: 'ontology', actor: 'Quinn', at: '2026-12-13T01:01:00Z', detail: { before: { name: 'kefu' }, after: { name: 'kefu' } } },
+    { layer: 'execution', objectType: 'baojia', actor: '', at: '2026-12-13T01:02:00Z', detail: { changes: [{ fn: 'create-instance', objectType: 'baojia', id: 'auto-1' }], params: { amount: '100.00' } } },
+  ]);
+  assert.ok(text.includes('金额 100.00'));
+  assert.ok(text.includes('订单 SO-1'));
+  assert.ok(text.includes('本体定义调整'));
+  assert.ok(!text.includes('撤销'));
+});

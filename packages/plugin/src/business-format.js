@@ -57,9 +57,18 @@ export function formatDefinitionSubmit(value) {
 
 const detailText = (r) => {
   const d = r.detail ?? {};
-  if (r.layer === 'proposal') return `动作「${d.action ?? '未知'}」,理由:${d.reasoning ?? '无'}`;
-  if (r.layer === 'decision') return d.decision === 'approve' ? '批准' : d.decision === 'reject' ? `驳回(原因:${d.reason ?? '未填'})` : '撤销';
-  if (r.layer === 'execution') return changeText(d.changes, undefined);
+  if (r.layer === 'proposal') {
+    const paramsText = Object.entries(d.params ?? {}).map(([k, v]) => `${LABELS[k] ?? k} ${v}`).join(',');
+    const evText = (d.evidence ?? []).map(e => e.ref).join('、');
+    return `动作「${d.action ?? '未知'}」,理由:${d.reasoning ?? '无'}${paramsText ? `,参数:${paramsText}` : ''}${evText ? `,依据:${evText}` : ''}`;
+  }
+  if (r.layer === 'decision') {
+    if (d.decision === 'approve') return '批准';
+    if (d.decision === 'reject') return `驳回(原因:${d.reason ?? '未填'})`;
+    if (d.before !== undefined || d.after !== undefined) return '本体定义调整(改前改后已留痕)';
+    return '已记录';
+  }
+  if (r.layer === 'execution') return changeText(d.changes, d.params);
   return '';
 };
 const timeText = (at) => { try { return new Date(at).toLocaleString('zh-CN', { hour12: false }); } catch { return at; } };

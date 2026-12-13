@@ -59,7 +59,7 @@ export class OntologyService {
     try {
       const changes = await this.runFunctions(def, c.params);
       await this.queue.succeed(id, changes, def.level === 'external-effect' ? `idem-${id}` : undefined);
-      await this.audit.appendExecution({ objectType: def.objectType, objectId: id, actor: '', at: new Date().toISOString(), detail: { changes } });
+      await this.audit.appendExecution({ objectType: def.objectType, objectId: id, actor: '', at: new Date().toISOString(), detail: { changes, params: c.params } });
       return { id, status: 'succeeded', changes };
     } catch (e) {
       await this.queue.fail(id, String(e));
