@@ -1,7 +1,7 @@
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
-import { handleQuery, handleListCandidates, handleGetCandidate, applyApproval } from './src/tool-handlers.js'
+import { handleQuery, handleListCandidates, handleGetCandidate, applyApproval, buildSnapshot } from './src/tool-handlers.js'
 import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatDefinitionReview, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError, buildLabelMap } from './src/business-format.js'
 import { validateDefinitionEntries } from './src/scenario-loader.js'
 import { fileURLToPath } from 'node:url'
@@ -63,6 +63,12 @@ export function apply(ctx, config) {
         } catch (e) { throw new Error(businessError(e)); }
       },
     })),
+    ctx.inject(['connection'], (scope) => {
+      scope.effect(() => scope.connection.fetch.register({
+        path: '/api/agent-platform/ontology-snapshot', methods: ['GET'], requestBody: 'buffered',
+        fetch: async () => Response.json(await buildSnapshot(svc), { headers: { 'Cache-Control': 'no-store' } }),
+      }), 'agent-platform: ontology snapshot route');
+    })
     ctx.tools.register(defineTool({
       name: 'ontology_list_candidates',
       description: '列出候选操作及其状态(只读,业务化表述)。审核决定权只属于用户,不提供给你。',

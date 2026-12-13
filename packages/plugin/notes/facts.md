@@ -93,6 +93,11 @@
                     * Please run long lived commands in the background, e.g. 'Start-Job' or start a server with Start-Process.
 ```
 
+## 8. 客户端页面数据桥（计划 6 查证,2026-12-13/14,来源 packages/boot/plugin-manager/src/index.ts）
+
+- 页面与宿主数据桥走本地 HTTP 路由:宿主插件 `ctx.inject(['connection'], scope => scope.connection.fetch.register({ path: '/api/...', methods: ['GET'], requestBody: 'buffered', fetch: request => Promise<Response> }))`,处理器返回标准 Web `Response`;客户端页面直接 `fetch('/api/...')`(同源)。比 typert 远程服务简单,读快照够用。
+- 官方示例:`/api/plugin-manager/detail-file`(GET,返回图片/文档)。
+
 ## 7. 客户端页面架构（计划 5 Task 0 查证,2026-12-13,来源 deepseek-ai/deepseek-harness 仓库 packages/client/ui-plugin-manager）
 
 - 客户端 UI 为 **React**(TSX + CSS Modules);页面经 `ctx.slots` 注册:主视图注册进 ui-layout 的 main 键控槽(MainPanelId),侧边栏入口注册进 ui-sidebar 的 sidebar.panellist。

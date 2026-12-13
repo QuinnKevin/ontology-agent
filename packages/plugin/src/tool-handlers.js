@@ -17,6 +17,18 @@ export async function handleSubmitCandidate(args, svc) {
   return { candidate_id: id, status: 'pending', note: '候选已提交,等待用户在审核界面确认;你无权执行' };
 }
 
+/** 工作台快照(只读):本体、待批定义、待批候选、当前身份与模式。 */
+export async function buildSnapshot(svc) {
+  await svc.ready();
+  return {
+    ontology: await svc.loadOntology(),
+    pending_definitions: await svc.listDefinitionProposals(),
+    candidates: await svc.listCandidates(),
+    current_role: svc.currentRole,
+    mode: svc.mode,
+  };
+}
+
 export async function handleGetCandidate(svc, id) {
   await svc.ready();
   const c = (await svc.listCandidates()).find(x => x.id === id);
