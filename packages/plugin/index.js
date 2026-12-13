@@ -45,6 +45,8 @@ export function apply(ctx, config) {
       output: genericOutput((args, value) => formatSubmit(value, args.params)),
       execute: async (args, exec) => {
         try {
+          const missing = checkEvidence(args.evidence);
+          if (missing) return { candidate_id: '', outcome: 'rejected', status: 'rejected', note: missing.note };
           const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
           const agent = exec.agent ?? currentAgent;
           if (!agent) return { candidate_id: id, outcome: 'unavailable', status: 'pending' };
@@ -111,8 +113,8 @@ export function apply(ctx, config) {
         from: { type: 'string', description: '起始时间(ISO),可选。' },
         to: { type: 'string', description: '结束时间(ISO),可选。' },
       },
-      output: genericOutput((args, value) => formatAudit(value)),
-      execute: async (args) => { try { return svc.auditQuery({ objectType: args.object_type, actor: args.actor, from: args.from, to: args.to }); } catch (e) { throw new Error(businessError(e)); } },
+      output: genericOutput((args, value) => formatAudit(value?.records ?? [])),
+      execute: async (args) => { try { return { records: await svc.auditQuery({ objectType: args.object_type, actor: args.actor, from: args.from, to: args.to }) }; } catch (e) { throw new Error(businessError(e)); } },
     })),
   ];
   return () => { offCreated(); disposeService(); for (const d of disposers) d(); };

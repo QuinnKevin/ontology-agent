@@ -33,3 +33,11 @@ export async function applyApproval(svc, candidateId, role, outcome, reason) {
   if (outcome === 'rejected') { await svc.reject(candidateId, role, reason || 'user rejected'); return { candidate_id: candidateId, outcome, status: 'rejected' }; }
   return { candidate_id: candidateId, outcome, status: 'pending', note: '无人应答或已取消,候选保持待确认' };
 }
+
+/** 依据预检:空依据返回业务话拒绝文本,否则返回 null。 */
+export function checkEvidence(evidence) {
+  if (!Array.isArray(evidence) || evidence.length === 0) {
+    return { status: 'rejected', note: '缺少数据依据,无法提交候选。请补充依据(如引用订单或客户)后重新提交。' };
+  }
+  return null;
+}

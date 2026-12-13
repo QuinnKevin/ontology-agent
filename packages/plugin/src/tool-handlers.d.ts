@@ -4,4 +4,5 @@ export function handleQuery(args: { object_type: string; filter?: Record<string,
 export function handleSubmitCandidate(args: { action: string; params?: Record<string, unknown>; evidence?: { ref: string; note?: string }[]; reasoning?: string }, svc: OntologyService): Promise<{ candidate_id: string; status: string; note: string }>;
 export function handleListCandidates(args: unknown, svc: OntologyService): Promise<{ count: number; candidates: { id: string; action: string; status: string; level: string; createdAt: number; hasEvidence: boolean }[] }>;
 export function applyApproval(svc: OntologyService, candidateId: string, role: string, outcome: string, reason?: string): Promise<{ candidate_id: string; outcome: string; status: string; note?: string }>;
+export function checkEvidence(evidence: { ref: string; note?: string }[] | undefined): { status: string; note: string } | null;
 export function handleProposeDefinition(args: { entries?: { id: string; kind: string; content: unknown; evidence?: string }[] }, svc: OntologyService): Promise<{ proposed_ids: string[] }>;

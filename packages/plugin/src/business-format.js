@@ -33,6 +33,7 @@ const changeText = (changes, params) => (changes ?? []).map(ch => {
 }).join(';');
 
 export function formatSubmit(value, params) {
+  if (value?.note) return value.note;
   const outcomeText = { 'allowed-once': '已批准', rejected: '已驳回', unavailable: '无人应答,候选保留待确认', cancelled: '已取消' }[value?.outcome] ?? value?.outcome;
   const exec = value?.execution === 'succeeded' ? `执行成功:${changeText(value?.changes, params)}` : value?.execution === 'failed' ? '执行失败,已转入人工处理' : '';
   return `候选已提交(${outcomeText})${exec ? ', ' + exec : ''}。`;

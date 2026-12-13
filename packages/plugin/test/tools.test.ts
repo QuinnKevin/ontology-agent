@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
-import { TOOL_NAMES, handleQuery, handleSubmitCandidate, handleListCandidates, handleProposeDefinition, applyApproval } from '../src/tool-handlers.js';
+import { TOOL_NAMES, handleQuery, handleSubmitCandidate, handleListCandidates, handleProposeDefinition, applyApproval, checkEvidence } from '../src/tool-handlers.js';
 import type { OntologyDef, RoleDef } from '@agent-platform/core';
 
 const B2B: OntologyDef = { objects: [{ name: 'kefu', properties: [{ name: 'name', type: 'text', required: true }, { name: 'owner', type: 'text', required: true }] }], links: [], actions: [{ name: 'create-quotation', objectType: 'kefu', params: [], checks: [], level: 'internal-write', functions: [] }] };
@@ -77,4 +77,11 @@ test('applyApproval leaves pending on unavailable', async () => {
     const r = await applyApproval(svc, id, 'sales', 'unavailable');
     assert.equal(r.status, 'pending');
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('checkEvidence rejects empty evidence', () => {
+  const r = checkEvidence([]);
+  assert.equal(r?.status, 'rejected');
+  assert.ok(r?.note.includes('缺少数据依据'));
+  assert.equal(checkEvidence([{ ref: 'order:SO-1' }]), null);
 });
