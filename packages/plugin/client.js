@@ -90,14 +90,10 @@ window.__ModuleLoader__.load({
       ] });
     };
     return {
-      inject: ["slots", "locale"],
-      apply(ctx) {
-        const disposeLocale = ctx.locale.register(NS, { zh: { tab: "本体工作台" }, en: { tab: "Ontology" } });
-        const t = ctx.locale.bind(NS);
-        const disposeSlot = ctx.slots.inject("conversation.view", () => ctx.slots.register({
-          name: "conversation.view", id: "@agent-platform/plugin:workbench", order: 30, label: () => t("tab"),
-        }, WorkbenchPage));
-        return () => { if (disposeSlot) disposeSlot(); if (disposeLocale) disposeLocale(); };
+      inject: [],
+      apply() {
+        // 自绘标签页已停用:演示界面使用 DSH 原生个性化页面(由页面创建系统维护),
+        // 本插件的快照与写接口(api/agent-platform/*)供其调用。
       },
     };
   },
