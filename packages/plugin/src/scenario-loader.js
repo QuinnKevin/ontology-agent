@@ -138,7 +138,7 @@ const parseCreateTables = (sql) => {
   while ((m = re.exec(sql))) {
     const name = m[1];
     const columns = [];
-    for (const raw of m[2].split(/\n\s*/)) {
+    for (const raw of m[2].split(/[,\n]\s*/)) {
       const line = raw.trim();
       if (!line) continue;
       const cm = /^(\w+)\s+([A-Z0-9]+)/i.exec(line);
