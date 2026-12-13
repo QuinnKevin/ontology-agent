@@ -1,4 +1,4 @@
-import type { Filter, OntologyDef, RoleDef, Candidate, ProposalEntry, ReviewDecision, ActionFunction } from '@agent-platform/core';
+import type { Filter, OntologyDef, RoleDef, Candidate, ProposalEntry, ReviewDecision, ActionFunction } from '@ontology-agent/core';
 export interface OntologyServiceOptions { dataDir: string; roles: RoleDef[]; initialRole?: string; }
 export interface ProposeInput { action: string; params: Record<string, unknown>; evidence: { ref: string; note?: string }[]; reasoning: string; sourceKey?: string; submitterSession?: string; }
 export interface Row { id: string; props: Record<string, unknown>; }

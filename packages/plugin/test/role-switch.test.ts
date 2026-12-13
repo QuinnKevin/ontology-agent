@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
 import { businessError } from '../src/business-format.js';
-import { PermissionError } from '@agent-platform/core';
+import { PermissionError } from '@ontology-agent/core';
 
 const ROLES: any = [
   { name: 'sales', objectGrants: { order: {} }, actionGrants: ['confirm-inquiry'] },

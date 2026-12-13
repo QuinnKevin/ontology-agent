@@ -7,7 +7,7 @@ import { OntologyService } from '../src/service.js';
 import { notifySubmitter, buildNotifyMessage, applyApproval, createNotifyCoalescer } from '../src/tool-handlers.js';
 // @ts-expect-error index.js(宿主入口)没有随包声明文件,测试直接按运行时契约使用。
 import { apply } from '../index.js';
-import type { OntologyDef, RoleDef } from '@agent-platform/core';
+import type { OntologyDef, RoleDef } from '@ontology-agent/core';
 
 const B2B: OntologyDef = {
   objects: [{ name: 'kefu', properties: [{ name: 'name', type: 'text', required: true }, { name: 'owner', type: 'text', required: true }] }],

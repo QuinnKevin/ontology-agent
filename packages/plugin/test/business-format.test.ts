@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, businessError } from '../src/business-format.js';
-import { PermissionError, ValidationError, StateError } from '@agent-platform/core';
+import { PermissionError, ValidationError, StateError } from '@ontology-agent/core';
 
 test('formatQuery speaks business, not JSON', () => {
   const r = { count: 1, rows: [{ id: 'auto-1', props: { amount: '100.00' } }] };

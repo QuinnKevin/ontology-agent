@@ -4,7 +4,7 @@ import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
-import { ValidationError } from '@agent-platform/core';
+import { ValidationError } from '@ontology-agent/core';
 import { businessError, formatQuery, buildLabelMap } from '../src/business-format.js';
 
 test('import maps source columns onto business-named properties via sourceColumn', async () => {

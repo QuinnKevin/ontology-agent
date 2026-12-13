@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
-import { PermissionError, ValidationError } from '@agent-platform/core';
+import { PermissionError, ValidationError } from '@ontology-agent/core';
 import { businessError } from '../src/business-format.js';
 
 const REAL_DIR = join(process.cwd(), 'scenario-b2b');

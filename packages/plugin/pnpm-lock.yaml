@@ -8,7 +8,7 @@ importers:
 
   .:
     dependencies:
-      '@agent-platform/core':
+      '@ontology-agent/core':
         specifier: file:../core
         version: file:../core
       '@deepseek-ai/cordis':
@@ -30,7 +30,7 @@ importers:
 
 packages:
 
-  '@agent-platform/core@file:../core':
+  '@ontology-agent/core@file:../core':
     resolution: {directory: ../core, type: directory}
     engines: {node: '>=24'}
 
@@ -301,7 +301,7 @@ packages:
 
 snapshots:
 
-  '@agent-platform/core@file:../core': {}
+  '@ontology-agent/core@file:../core': {}
 
   '@deepseek-ai/cordis@4.2.0':
     dependencies:

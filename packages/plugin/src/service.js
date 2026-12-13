@@ -1,4 +1,4 @@
-import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, runGuards, importCsv, reviewProposal, validateFieldReferences, nextDocId as coreNextDocId, applyCalcAndDefaults } from '@agent-platform/core';
+import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, runGuards, importCsv, reviewProposal, validateFieldReferences, nextDocId as coreNextDocId, applyCalcAndDefaults } from '@ontology-agent/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC, validateDefinitionEntries, buildDefinitionFromEntries, readDomainGuide, matchObject, parseHeader } from './scenario-loader.js';
@@ -7,11 +7,11 @@ import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO
 const ID_PREFIXES = { customer: 'C', contact: 'CT', product: 'P', inquiry: 'X', quotation: 'Q', 'quotation-line': 'QL', order: 'SO', 'order-line': 'OL', supplier: 'S', 'purchase-order': 'PO', shipment: 'SH', 'packing-list': 'PL', invoice: 'INV', payment: 'PY', reconciliation: 'RC', expense: 'EX', document: 'DOC' };
 const affectedOf = (def, params) => (def?.affected ?? []).map(a => ({ objectType: a.objectType, id: String(params?.[a.idParam] ?? '') })).filter(a => a.id);
 
-/** @typedef {import('@agent-platform/core').RoleDef} RoleDef */
-/** @typedef {import('@agent-platform/core').Filter} Filter */
-/** @typedef {import('@agent-platform/core').OntologyDef} OntologyDef */
-/** @typedef {import('@agent-platform/core').ProposalEntry} ProposalEntry */
-/** @typedef {import('@agent-platform/core').ReviewDecision} ReviewDecision */
+/** @typedef {import('@ontology-agent/core').RoleDef} RoleDef */
+/** @typedef {import('@ontology-agent/core').Filter} Filter */
+/** @typedef {import('@ontology-agent/core').OntologyDef} OntologyDef */
+/** @typedef {import('@ontology-agent/core').ProposalEntry} ProposalEntry */
+/** @typedef {import('@ontology-agent/core').ReviewDecision} ReviewDecision */
 
 export class OntologyService {
   constructor(opts) {

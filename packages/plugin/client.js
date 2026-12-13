@@ -22,13 +22,13 @@
 //   POST api/agent-platform/review-candidate | switch-role | switch-mode | reset-data | load-preset
 // 本插件不写入任何数据;卸载时只移除本页入口与本页,若本页正在显示则返回会话视图。
 window.__ModuleLoader__.load({
-  id: '@agent-platform/plugin',
+  id: '@ontology-agent/plugin',
   factory(require) {
     const React = require('react')
     const { useState, useEffect, useCallback } = React
     const h = React.createElement
 
-    const PKG = '@agent-platform/plugin'
+    const PKG = '@ontology-agent/plugin'
     // 被接管页面的入口 id 与 main key:本插件以更低优先级遮蔽同键注册。
     const PANEL_ID = 'agent-platform-workbench'
     const NS = 'ontology-view-505255c0'

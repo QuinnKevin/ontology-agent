@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
 import { TOOL_NAMES, handleQuery, handleSubmitCandidate, handleListCandidates, handleProposeDefinition, applyApproval, checkEvidence } from '../src/tool-handlers.js';
-import type { OntologyDef, RoleDef } from '@agent-platform/core';
+import type { OntologyDef, RoleDef } from '@ontology-agent/core';
 
 const B2B: OntologyDef = { objects: [{ name: 'kefu', properties: [{ name: 'name', type: 'text', required: true }, { name: 'owner', type: 'text', required: true }] }], links: [], actions: [{ name: 'create-quotation', objectType: 'kefu', params: [], checks: [], level: 'internal-write', functions: [] }] };
 const ROLES: RoleDef[] = [{ name: 'sales', objectGrants: { kefu: { rowFilter: { owner: 'A' } } }, actionGrants: ['create-quotation'] }];

@@ -4,7 +4,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openStorage, reviewProposal, validateOntology } from '@agent-platform/core';
+import { openStorage, reviewProposal, validateOntology } from '@ontology-agent/core';
 import { validateDefinitionEntries, importSource, DEMO_SPEC, buildDefinitionFromEntries } from '../src/scenario-loader.js';
 
 const scenarioDir = fileURLToPath(new URL('../scenario-b2b/', import.meta.url));

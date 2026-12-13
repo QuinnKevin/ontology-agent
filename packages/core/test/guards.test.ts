@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openStorage, createQueryEngine, runGuards, validateOntology, auditOntologyClosure } from '@agent-platform/core';
+import { openStorage, createQueryEngine, runGuards, validateOntology, auditOntologyClosure } from '@ontology-agent/core';
 
 const seed = async () => {
   const dir = await mkdtemp(join(tmpdir(), 'guard-'));

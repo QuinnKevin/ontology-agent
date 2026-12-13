@@ -1,5 +1,5 @@
 {
-  "name": "@agent-platform/plugin",
+  "name": "@ontology-agent/plugin",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -23,7 +23,7 @@
     "dsh": "^0.3.0-rc.1"
   },
   "dependencies": {
-    "@agent-platform/core": "file:../core",
+    "@ontology-agent/core": "file:../core",
     "@deepseek-ai/cordis": "~4.2.0",
     "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
     "@deepseek-ai/schemastery": "~3.20.0"

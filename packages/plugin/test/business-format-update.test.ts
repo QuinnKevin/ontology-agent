@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { businessError, formatSubmit, formatQuery } from '../src/business-format.js';
-import { ValidationError } from '@agent-platform/core';
+import { ValidationError } from '@ontology-agent/core';
 
 test('businessError renders check differences in business terms', () => {
   const e = new ValidationError('validation failed: [{"rule":"equals","expected":"1200.00","actual":"999.00"}]');

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
-import { ValidationError } from '@agent-platform/core';
+import { ValidationError } from '@ontology-agent/core';
 import { businessError } from '../src/business-format.js';
 
 test('propose blocks transition from wrong state and executes the to-side', async () => {

@@ -16,7 +16,7 @@
 ## 另一台电脑/外出演示机
 
 1. 安装 DeepSeek Harness(0.3.0-rc.1 及以上),**不需要安装 Node.js**(只有运行自动化测试才需要)。
-2. 克隆仓库:git clone https://github.com/QuinnKevin/agent-platform.git(公开仓库,无需登录)。
+2. 克隆仓库:git clone https://github.com/QuinnKevin/ontology-agent.git(公开仓库,无需登录)。
 3. DSH 插件管理 → 安装本地包 → 选择克隆目录下的 `packages/plugin`(依赖自动解析)。
 4. 启用两行:插件本体行与预设「本体演示」;重启 DSH 应用。
 5. 新建会话选「本体演示」,按第 6-7 步演示。

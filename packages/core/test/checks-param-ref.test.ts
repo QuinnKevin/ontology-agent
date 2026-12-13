@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openStorage, createQueryEngine, runChecks } from '@agent-platform/core';
+import { openStorage, createQueryEngine, runChecks } from '@ontology-agent/core';
 
 test('equals check resolves instance refs by param id', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'chk-param-'));

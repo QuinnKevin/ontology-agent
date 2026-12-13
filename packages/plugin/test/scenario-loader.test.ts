@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openStorage } from '@agent-platform/core';
+import { openStorage } from '@ontology-agent/core';
 import { OntologyService } from '../src/service.js';
 import { validateDefinitionEntries, buildDefinitionFromEntries, loadScenarioFiles, preflightScenario } from '../src/scenario-loader.js';
 

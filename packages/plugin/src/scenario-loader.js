@@ -1,4 +1,4 @@
-import { importCsv, FUNCTION_CATALOG } from '@agent-platform/core';
+import { importCsv, FUNCTION_CATALOG } from '@ontology-agent/core';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 

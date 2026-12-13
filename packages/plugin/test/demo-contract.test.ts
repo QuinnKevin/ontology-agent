@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatScenarioLoad, formatSubmit, formatQuery, formatRoleSwitch, businessError } from '../src/business-format.js';
-import { ValidationError } from '@agent-platform/core';
+import { ValidationError } from '@ontology-agent/core';
 
 const LOAD_RESULT = {
   mode: 'load',

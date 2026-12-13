@@ -1,4 +1,4 @@
-import type { OntologyDef } from '@agent-platform/core';
+import type { OntologyDef } from '@ontology-agent/core';
 export interface ScenarioSpecEntry { file: string; objectType: string; idColumn?: string; }
 export const SCENARIO_SPEC: ScenarioSpecEntry[];
 export const DEMO_SPEC: ScenarioSpecEntry[];

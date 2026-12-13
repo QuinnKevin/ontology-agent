@@ -4,8 +4,8 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openStorage, importCsv } from '@agent-platform/core';
-import type { OntologyDef } from '@agent-platform/core';
+import { openStorage, importCsv } from '@ontology-agent/core';
+import type { OntologyDef } from '@ontology-agent/core';
 
 const dataDir = fileURLToPath(new URL('../scenario-b2b/data/', import.meta.url));
 

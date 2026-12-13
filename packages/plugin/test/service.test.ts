@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OntologyService } from '../src/service.js';
-import type { OntologyDef, RoleDef } from '@agent-platform/core';
+import type { OntologyDef, RoleDef } from '@ontology-agent/core';
 
 const B2B: OntologyDef = {
   objects: [

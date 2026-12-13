@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 test('client entry registers sidebar and main slots', async () => {
   const c = await readFile(new URL('../client.js', import.meta.url), 'utf8');
   assert.ok(c.includes("__ModuleLoader__.load"), '缺少模块加载器调用');
-  assert.ok(c.includes("'@agent-platform/plugin'"), '缺少模块 id');
+  assert.ok(c.includes("'@ontology-agent/plugin'"), '缺少模块 id');
   assert.ok(c.includes('api/agent-platform'), '缺少接口');
   assert.ok(c.includes('数据') && c.includes('待批定义'), '缺少数据与待批定义区块');
   assert.ok(c.includes('review-definitions'), '缺少定义审批接口');
