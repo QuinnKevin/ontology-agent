@@ -5,7 +5,10 @@ import { readFile } from 'node:fs/promises';
 test('client entry registers sidebar and main slots', async () => {
   const c = await readFile(new URL('../client.js', import.meta.url), 'utf8');
   assert.ok(c.includes("__ModuleLoader__.load"), '缺少模块加载器调用');
-  assert.ok(c.includes("'sidebar.panellist'"), '缺少侧边栏入口');
-  assert.ok(c.includes("'main'"), '缺少主视图注册');
-  assert.ok(c.includes("id: '@agent-platform/plugin'"), '缺少插件 id');
+  assert.ok(c.includes('"sidebar.panellist"'), '缺少侧边栏入口');
+  assert.ok(c.includes('"main"'), '缺少主视图注册');
+  assert.ok(c.includes('ontology-snapshot'), '缺少快照接口');
+  assert.ok(c.includes('对象与属性') && c.includes('关系') && c.includes('动作'), '缺少三视图');
+  assert.ok(c.includes('allowedValues'), '缺少值域展示');
+  assert.ok(c.includes('agent-platform-ontology'), '缺少面板 id');
 });
