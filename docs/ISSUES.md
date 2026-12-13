@@ -17,6 +17,7 @@
 | 3 | ctx.approval.ask 不是函数 | 审批方法真实名称为 request | 改 request |
 | 4 | 批准询问无人应答 | 会话对象依赖 agent/created 事件,旧会话不重发 | 改用 exec.agent |
 | 5 | 插件激活报 render 未定义 | object/array 参数需嵌套 schema,output 必填 | 补嵌套 schema + output |
+| 19 | 计划 3 走查:agent 报「本体工具未启用」 | 工具参数写 required:false,DSH 拒绝 → 整个宿主行 fiberPhase failed,7 个工具全消失 | 省略 required + 契约测试(dsh-schema-contract.test.ts)+ set_plugin 重激活 |
 
 教训: Task 0 只核了部分接口。规则: 平台契约清单必须全部核完落账,才能进入实现。
 

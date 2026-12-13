@@ -93,6 +93,12 @@
                     * Please run long lived commands in the background, e.g. 'Start-Job' or start a server with Start-Process.
 ```
 
+## 6. 工具参数 schema 约束（计划 3 走查实测,2026-12-13）
+
+- 工具参数 required 只允许 true 或省略;**required: false 会导致整个插件行激活失败**,diagnostic: `unsupported JSON schema: parameters.<name>.required must be true when present`。可选参数直接省略 required 字段。
+- 插件行激活失败(fiberPhase: failed)会让该行注册的全部工具从会话中消失,表现是 agent 报「本体工具未启用」。
+- 修复后经 plugin_manager set_plugin 重激活即可生效,无需重启应用(需开新会话,旧会话工具清单可能已固定)。
+
 ## 5. 页面注册参照（dsh-plugin-manager）
 {
   "name": "@deepseek-ai/dsh-plugin-manager",
