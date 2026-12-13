@@ -15,10 +15,10 @@ test('snapshot includes role-filtered instance data per object', async () => {
     await svc.saveOntology(def);
     await svc.importCsv('id,customer_name\nC-1,ACME\nC-2,Beta\n', { customer_name: 'customer_name' }, 'customer', def);
     const snap = await buildSnapshot(svc);
-    const cust = snap.data.find((d: any) => d.objectType === 'customer');
+    const cust = snap.data.find((d: any) => d.objectType === 'customer')!;
     assert.equal(cust.count, 2);
     assert.equal(cust.rows[0].props.customer_name, 'ACME');
-    const exp = snap.data.find((d: any) => d.objectType === 'expense');
+    const exp = snap.data.find((d: any) => d.objectType === 'expense')!;
     assert.equal(exp.count, 0, '业务员不可见费用对象');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
