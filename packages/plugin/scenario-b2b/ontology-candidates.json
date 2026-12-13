@@ -1,0 +1,993 @@
+[
+  {
+    "id": "o-customer",
+    "kind": "object",
+    "content": {
+      "name": "customer",
+      "properties": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "country",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "contact_email",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "场景数据文件 customers.csv"
+      }
+    ]
+  },
+  {
+    "id": "o-contact",
+    "kind": "object",
+    "content": {
+      "name": "contact",
+      "properties": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "customer_id",
+          "type": "reference",
+          "required": true,
+          "refType": "customer"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "场景数据文件 contacts.csv"
+      }
+    ]
+  },
+  {
+    "id": "o-product",
+    "kind": "object",
+    "content": {
+      "name": "product",
+      "properties": [
+        {
+          "name": "sku",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit_price",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "场景数据文件 products.csv"
+      }
+    ]
+  },
+  {
+    "id": "o-supplier",
+    "kind": "object",
+    "content": {
+      "name": "supplier",
+      "properties": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "country",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "场景数据文件 suppliers.csv"
+      }
+    ]
+  },
+  {
+    "id": "o-inquiry",
+    "kind": "object",
+    "content": {
+      "name": "inquiry",
+      "properties": [
+        {
+          "name": "customer_id",
+          "type": "reference",
+          "required": true,
+          "refType": "customer"
+        },
+        {
+          "name": "product_id",
+          "type": "reference",
+          "required": true,
+          "refType": "product"
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "received_at",
+          "type": "date",
+          "required": false
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "场景数据文件 inquiries.csv"
+      }
+    ]
+  },
+  {
+    "id": "o-quotation",
+    "kind": "object",
+    "content": {
+      "name": "quotation",
+      "properties": [
+        {
+          "name": "customer_id",
+          "type": "reference",
+          "required": true,
+          "refType": "customer"
+        },
+        {
+          "name": "product_id",
+          "type": "reference",
+          "required": true,
+          "refType": "product"
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "unit_price",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "incoterm",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "valid_until",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "单据模板 报价单-模板.md"
+      },
+      {
+        "ref": "演示脚本 demo-script.md 环节 2"
+      }
+    ]
+  },
+  {
+    "id": "o-order",
+    "kind": "object",
+    "content": {
+      "name": "order",
+      "properties": [
+        {
+          "name": "customer_id",
+          "type": "reference",
+          "required": true,
+          "refType": "customer"
+        },
+        {
+          "name": "quotation_id",
+          "type": "reference",
+          "required": false,
+          "refType": "quotation"
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "incoterm",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 3"
+      }
+    ]
+  },
+  {
+    "id": "o-order-line",
+    "kind": "object",
+    "content": {
+      "name": "order-line",
+      "properties": [
+        {
+          "name": "order_id",
+          "type": "reference",
+          "required": true,
+          "refType": "order"
+        },
+        {
+          "name": "product_id",
+          "type": "reference",
+          "required": true,
+          "refType": "product"
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "unit_price",
+          "type": "money",
+          "required": true
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 3"
+      }
+    ]
+  },
+  {
+    "id": "o-purchase-order",
+    "kind": "object",
+    "content": {
+      "name": "purchase-order",
+      "properties": [
+        {
+          "name": "supplier_id",
+          "type": "reference",
+          "required": true,
+          "refType": "supplier"
+        },
+        {
+          "name": "order_id",
+          "type": "reference",
+          "required": true,
+          "refType": "order"
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 4"
+      }
+    ]
+  },
+  {
+    "id": "o-packing-list",
+    "kind": "object",
+    "content": {
+      "name": "packing-list",
+      "properties": [
+        {
+          "name": "order_id",
+          "type": "reference",
+          "required": true,
+          "refType": "order"
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "gross_weight",
+          "type": "number",
+          "required": false
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "单据模板 装箱单-模板.md"
+      },
+      {
+        "ref": "演示脚本 demo-script.md 环节 5"
+      }
+    ]
+  },
+  {
+    "id": "o-invoice",
+    "kind": "object",
+    "content": {
+      "name": "invoice",
+      "properties": [
+        {
+          "name": "order_id",
+          "type": "reference",
+          "required": true,
+          "refType": "order"
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "单据模板 商业发票-模板.md"
+      },
+      {
+        "ref": "演示脚本 demo-script.md 环节 6"
+      }
+    ]
+  },
+  {
+    "id": "o-payment",
+    "kind": "object",
+    "content": {
+      "name": "payment",
+      "properties": [
+        {
+          "name": "order_id",
+          "type": "reference",
+          "required": true,
+          "refType": "order"
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "received_at",
+          "type": "date",
+          "required": false
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 7"
+      }
+    ]
+  },
+  {
+    "id": "l-customer-inquiry",
+    "kind": "link",
+    "content": {
+      "name": "customer-has-inquiry",
+      "from": "customer",
+      "to": "inquiry",
+      "cardinality": "1:N"
+    },
+    "evidence": [
+      {
+        "ref": "场景数据文件 inquiries.csv"
+      }
+    ]
+  },
+  {
+    "id": "l-order-lines",
+    "kind": "link",
+    "content": {
+      "name": "order-has-lines",
+      "from": "order",
+      "to": "order-line",
+      "cardinality": "1:N"
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 3"
+      }
+    ]
+  },
+  {
+    "id": "a-confirm-inquiry",
+    "kind": "action",
+    "content": {
+      "name": "confirm-inquiry",
+      "objectType": "inquiry",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "checks": [],
+      "level": "internal-write",
+      "functions": [
+        {
+          "fn": "update-instance",
+          "idParam": "id",
+          "props": {
+            "status": "已确认"
+          }
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 1"
+      }
+    ]
+  },
+  {
+    "id": "a-create-quotation",
+    "kind": "action",
+    "content": {
+      "name": "create-quotation",
+      "objectType": "quotation",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "customer_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "product_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "unit_price",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "incoterm",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "valid_until",
+          "type": "date",
+          "required": false
+        }
+      ],
+      "checks": [
+        {
+          "kind": "in-range",
+          "field": {
+            "source": "param",
+            "paramName": "amount"
+          },
+          "min": 0
+        }
+      ],
+      "level": "internal-write",
+      "functions": [
+        "create-instance"
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "单据模板 报价单-模板.md"
+      },
+      {
+        "ref": "演示脚本 demo-script.md 环节 2"
+      }
+    ]
+  },
+  {
+    "id": "a-create-order",
+    "kind": "action",
+    "content": {
+      "name": "create-order",
+      "objectType": "order",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "customer_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "quotation_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "incoterm",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "checks": [
+        {
+          "kind": "equals",
+          "left": {
+            "source": "param",
+            "paramName": "amount"
+          },
+          "right": {
+            "source": "instance",
+            "type": "quotation",
+            "id": "Q-1",
+            "prop": "amount"
+          }
+        }
+      ],
+      "level": "internal-write",
+      "functions": [
+        "create-instance"
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 3"
+      }
+    ]
+  },
+  {
+    "id": "a-create-order-line",
+    "kind": "action",
+    "content": {
+      "name": "create-order-line",
+      "objectType": "order-line",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "product_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "unit_price",
+          "type": "money",
+          "required": true
+        }
+      ],
+      "checks": [],
+      "level": "internal-write",
+      "functions": [
+        "create-instance"
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 3"
+      }
+    ]
+  },
+  {
+    "id": "a-create-purchase-order",
+    "kind": "action",
+    "content": {
+      "name": "create-purchase-order",
+      "objectType": "purchase-order",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "supplier_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "checks": [],
+      "level": "internal-write",
+      "functions": [
+        "create-instance",
+        {
+          "fn": "update-instance",
+          "objectType": "order",
+          "idParam": "order_id",
+          "props": {
+            "status": "履约中"
+          }
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 4"
+      }
+    ]
+  },
+  {
+    "id": "a-create-packing-list",
+    "kind": "action",
+    "content": {
+      "name": "create-packing-list",
+      "objectType": "packing-list",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "gross_weight",
+          "type": "number",
+          "required": false
+        }
+      ],
+      "checks": [],
+      "level": "internal-write",
+      "functions": [
+        "create-instance",
+        {
+          "fn": "update-instance",
+          "objectType": "order",
+          "idParam": "order_id",
+          "props": {
+            "status": "已出运"
+          }
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "单据模板 装箱单-模板.md"
+      },
+      {
+        "ref": "演示脚本 demo-script.md 环节 5"
+      }
+    ]
+  },
+  {
+    "id": "a-create-invoice",
+    "kind": "action",
+    "content": {
+      "name": "create-invoice",
+      "objectType": "invoice",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "checks": [
+        {
+          "kind": "equals",
+          "left": {
+            "source": "param",
+            "paramName": "amount"
+          },
+          "right": {
+            "source": "instance",
+            "type": "order",
+            "id": "SO-1",
+            "prop": "amount"
+          }
+        }
+      ],
+      "level": "external-effect",
+      "functions": [
+        "create-instance",
+        {
+          "fn": "update-instance",
+          "objectType": "order",
+          "idParam": "order_id",
+          "props": {
+            "status": "已开票"
+          }
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "单据模板 商业发票-模板.md"
+      },
+      {
+        "ref": "演示脚本 demo-script.md 环节 6"
+      }
+    ]
+  },
+  {
+    "id": "a-record-payment",
+    "kind": "action",
+    "content": {
+      "name": "record-payment",
+      "objectType": "payment",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "received_at",
+          "type": "date",
+          "required": false
+        }
+      ],
+      "checks": [
+        {
+          "kind": "equals",
+          "left": {
+            "source": "param",
+            "paramName": "amount"
+          },
+          "right": {
+            "source": "instance",
+            "type": "invoice",
+            "id": "INV-1",
+            "prop": "amount"
+          }
+        }
+      ],
+      "level": "external-effect",
+      "functions": [
+        "create-instance"
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 7"
+      }
+    ]
+  },
+  {
+    "id": "a-verify-payment",
+    "kind": "action",
+    "content": {
+      "name": "verify-payment",
+      "objectType": "payment",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "checks": [],
+      "level": "external-effect",
+      "functions": [
+        {
+          "fn": "update-instance",
+          "idParam": "id",
+          "props": {
+            "status": "已核销"
+          }
+        },
+        {
+          "fn": "update-instance",
+          "objectType": "order",
+          "idParam": "order_id",
+          "props": {
+            "status": "已收款"
+          }
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 7"
+      }
+    ]
+  },
+  {
+    "id": "a-settle-order",
+    "kind": "action",
+    "content": {
+      "name": "settle-order",
+      "objectType": "order",
+      "params": [
+        {
+          "name": "id",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "checks": [],
+      "level": "external-effect",
+      "functions": [
+        {
+          "fn": "update-instance",
+          "idParam": "id",
+          "props": {
+            "status": "已结算"
+          }
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "ref": "演示脚本 demo-script.md 环节 8"
+      }
+    ]
+  }
+]
