@@ -90,15 +90,14 @@ window.__ModuleLoader__.load({
       ] });
     };
     return {
-      inject: ["slots", "locale", "layout"],
+      inject: ["slots", "locale"],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, { zh: { panel: "本体工作台" }, en: { panel: "Ontology" } }), "agent-platform-ontology: locale");
-        ctx.effect(() => {
-          ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
-            name: "sidebar.panellist", id: "agent-platform-ontology", order: 1, label: () => ctx.locale.bind(NS)("panel"), locale: NS,
-          }, () => jsx.jsx("span", { children: "本" })));
-          ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: "agent-platform-ontology", locale: NS }, WorkbenchPage));
-        }, "agent-platform-ontology: slots");
+        const disposeLocale = ctx.locale.register(NS, { zh: { tab: "本体工作台" }, en: { tab: "Ontology" } });
+        const t = ctx.locale.bind(NS);
+        const disposeSlot = ctx.slots.inject("conversation.view", () => ctx.slots.register({
+          name: "conversation.view", id: "@agent-platform/plugin:workbench", order: 30, label: () => t("tab"),
+        }, WorkbenchPage));
+        return () => { if (disposeSlot) disposeSlot(); if (disposeLocale) disposeLocale(); };
       },
     };
   },
