@@ -43,7 +43,7 @@ export function apply(ctx, config) {
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_submit_candidate',
-      description: '以本体受控动作提交候选,随后系统向用户发起批准/拒绝询问。你只能提议、不能执行;只有用户批准后系统才执行。结果以业务语言呈现。',
+      description: '以本体受控动作提交候选:提交即进入待处理队列,不等待批准、不立即执行,agent 提交后继续后续工作。你只能提议、不能执行;用户批准后由系统执行(经「审核候选」工具或工作台)。结果以业务语言呈现。',
       parameters: {
         action: { type: 'string', required: true, description: '已生效的本体动作名。' },
         params: { type: 'object', additionalProperties: true, required: true, description: '动作参数。' },
@@ -56,18 +56,10 @@ export function apply(ctx, config) {
           const missing = checkEvidence(args.evidence);
           if (missing) return { candidate_id: '', outcome: 'rejected', status: 'rejected', note: missing.note };
           const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
-          const agent = exec.agent ?? currentAgent;
-          if (!agent) return { candidate_id: id, outcome: 'unavailable', status: 'pending' };
-          const evMap = await resolveEvidence(args.evidence ?? [], svc, role());
-          const evText = formatEvidence(args.evidence ?? [], (t, id) => evMap.get(`${t}:${id}`) ?? null);
           const actionDef0 = svc.ontology?.actions?.find(a => a.name === args.action);
           const allowedRoles = [...new Set([...(svc.opts?.roles ?? []).filter(r => (r.actionGrants ?? []).includes(args.action)).map(r => r.name), ...(actionDef0?.approvalRoles ?? [])])].map(n => ROLE_LABELS[n] ?? n);
-          const actionDef = actionDef0;
-          const roleHint = allowedRoles.length > 0 ? `,需${allowedRoles.join('/')}批准` : actionDef?.level === 'external-effect' ? ',未配置精确授权,按分级需财务批准' : ',未配置精确授权,按分级当前身份可批';
-          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_submit_candidate', reason: `候选:动作「${args.action}」,理由:${args.reasoning ?? ''}${evText ? `,依据:${evText}` : ''}${roleHint},当前身份:${ROLE_LABELS[role()] ?? role()}。请批准或拒绝。` });
-          const approved = await applyApproval(svc, id, role(), outcome);
-          if (approved.status === 'approved') { const executed = await svc.executeCandidate(id); return { ...approved, execution: executed.status, changes: executed.changes }; }
-          return approved;
+          const roleHint = allowedRoles.length > 0 ? `需${allowedRoles.join('/')}批准` : actionDef0?.level === 'external-effect' ? '需财务批准(按分级)' : '当前身份可批(按分级)';
+          return { candidate_id: id, status: 'pending', action: args.action, note: `候选已提交,进入待处理队列(编号 ${id})。${roleHint};审批非即时,批准后系统执行。用户批准时用「审核候选」工具处理。` };
         } catch (e) { throw new Error(businessError(e)); }
       },
     })),

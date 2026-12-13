@@ -50,7 +50,8 @@ const changeText = (changes, params) => (changes ?? []).map(ch => {
 }).join(';');
 
 export function formatSubmit(value, params) {
-  if (value?.note) return value.note;
+  if (value?.note) return `候选已提交(待处理):${value.note}`;
+  if (value?.status === 'pending' && value?.candidate_id) return `候选已提交(待处理):编号 ${value.candidate_id}。审批非即时,批准后执行。`;
   const outcomeText = { 'allowed-once': '已批准', rejected: '已驳回', unavailable: '无人应答,候选保留待确认', cancelled: '已取消' }[value?.outcome] ?? value?.outcome;
   const exec = value?.execution === 'succeeded' ? `执行成功:${changeText(value?.changes, params)}` : value?.execution === 'failed' ? '执行失败,已转入人工处理' : '';
   return `候选已提交(${outcomeText})${exec ? ', ' + exec : ''}。`;
