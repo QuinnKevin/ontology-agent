@@ -18,8 +18,9 @@ window.__ModuleLoader__.load({
       const [err, setErr] = React.useState("");
       const [view, setView] = React.useState("objects");
       const [queue, setQueue] = React.useState("pending");
-      const reload = () => { fetch("/api/agent-platform/ontology-snapshot").then(r => r.json()).then(setSnap).catch(e => setErr(String(e))); };
+      const reload = () => { fetch("api/agent-platform/ontology-snapshot").then(r => r.json()).then(setSnap).catch(e => setErr(String(e))); };
       const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
+      const postRel = (path, body) => post("api/agent-platform/" + path, body);
       React.useEffect(() => { reload(); }, []);
       const base = { padding: "16px", fontFamily: "sans-serif" };
       if (err) return jsx.jsx("div", { style: base, children: "数据接口不可用:" + err });
@@ -51,16 +52,16 @@ window.__ModuleLoader__.load({
         ...queueList.map(c => jsx.jsx("div", { key: c.id, style: card, children: [
           jsx.jsx("div", { style: head, children: rowText(c) }),
           c.status === "pending" ? jsx.jsx("div", { style: { marginTop: "6px" }, children: [
-            jsx.jsx("button", { style: btn, onClick: () => post("/api/agent-platform/review-candidate", { candidate_id: c.id, decision: "approve" }).then(reload), children: "批准" }),
-            jsx.jsx("button", { style: btn, onClick: () => post("/api/agent-platform/review-candidate", { candidate_id: c.id, decision: "reject", reason: "工作台驳回" }).then(reload), children: "驳回" }),
+            jsx.jsx("button", { style: btn, onClick: () => postRel("review-candidate", { candidate_id: c.id, decision: "approve" }).then(reload), children: "批准" }),
+            jsx.jsx("button", { style: btn, onClick: () => postRel("review-candidate", { candidate_id: c.id, decision: "reject", reason: "工作台驳回" }).then(reload), children: "驳回" }),
           ] }) : null,
         ] })),
       ];
       const switcher = jsx.jsx("div", { style: { display: "flex", gap: "8px", marginBottom: "10px", alignItems: "center" }, children: [
         jsx.jsx("span", { style: small, children: "身份:" }),
-        ["sales", "manager", "finance"].map(r => jsx.jsx("button", { key: r, onClick: () => post("/api/agent-platform/switch-role", { role: r }).then(reload), style: { ...btn, fontWeight: m.currentRole === r ? "700" : "400" }, children: ({ sales: "业务员", manager: "主管", finance: "财务" })[r] })),
+        ["sales", "manager", "finance"].map(r => jsx.jsx("button", { key: r, onClick: () => postRel("switch-role", { role: r }).then(reload), style: { ...btn, fontWeight: m.currentRole === r ? "700" : "400" }, children: ({ sales: "业务员", manager: "主管", finance: "财务" })[r] })),
         jsx.jsx("span", { style: small, children: "模式:" }),
-        ["business", "admin"].map(md => jsx.jsx("button", { key: md, onClick: () => post("/api/agent-platform/switch-mode", { mode: md }).then(reload), style: { ...btn, fontWeight: m.mode === md ? "700" : "400" }, children: md === "admin" ? "本体管理" : "业务" })),
+        ["business", "admin"].map(md => jsx.jsx("button", { key: md, onClick: () => postRel("switch-mode", { mode: md }).then(reload), style: { ...btn, fontWeight: m.mode === md ? "700" : "400" }, children: md === "admin" ? "本体管理" : "业务" })),
       ] });
       const LAYER_TEXT = { proposal: "提案", decision: "决策", execution: "执行" };
       const auditRows = (snap?.audit ?? []).map(r => {
@@ -89,16 +90,14 @@ window.__ModuleLoader__.load({
       ] });
     };
     return {
-      inject: [],
+      inject: ["slots", "locale", "layout"],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh: { panel: "本体工作台" }, en: { panel: "Ontology" } }), "agent-platform-ontology: locale");
         ctx.effect(() => {
           ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
             name: "sidebar.panellist", id: "agent-platform-ontology", order: 1, label: () => ctx.locale.bind(NS)("panel"), locale: NS,
           }, () => jsx.jsx("span", { children: "本" })));
-          ctx.slots.inject("main", function* () {
-            yield ctx.slots.register({ name: "main", key: "agent-platform-ontology", locale: NS }, WorkbenchPage);
-          });
+          ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: "agent-platform-ontology", locale: NS }, WorkbenchPage));
         }, "agent-platform-ontology: slots");
       },
     };

@@ -93,6 +93,12 @@
                     * Please run long lived commands in the background, e.g. 'Start-Job' or start a server with Start-Process.
 ```
 
+## 9. 客户端注册必须遵守的实际契约（计划 6 走查实测,2026-12-14,来源 @linxin666/dsh-client-ui-skill-explorer 已安装插件）
+
+- 客户端工厂返回 `{ inject: ["slots","locale","layout"], apply(ctx) {} }`,inject 必须声明要用的服务(空数组会导致 ctx.slots 缺失、注册静默失败——工作台入口不出现的原因之一)。
+- `slots.inject("main", () => slots.register({ name:"main", key: PANEL_ID, inject: () => ({...}) }, Page))` 是**普通回调**,不是生成器;`slots.inject("sidebar.panellist", () => slots.register({ name:"sidebar.panellist", id: PANEL_ID, order, label: () => t("entry.label") }, Icon))`。
+- 页面 fetch 用**文档相对路径(不带前导斜杠)**:`api/...`;根路径 `/api/...` 会因 `<base href="./">` 逃逸前缀而永远到不了宿主路由(官方 issue #1707)。
+
 ## 8. 客户端页面数据桥（计划 6 查证,2026-12-13/14,来源 packages/boot/plugin-manager/src/index.ts）
 
 - 页面与宿主数据桥走本地 HTTP 路由:宿主插件 `ctx.inject(['connection'], scope => scope.connection.fetch.register({ path: '/api/...', methods: ['GET'], requestBody: 'buffered', fetch: request => Promise<Response> }))`,处理器返回标准 Web `Response`;客户端页面直接 `fetch('/api/...')`(同源)。比 typert 远程服务简单,读快照够用。
