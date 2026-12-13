@@ -143,3 +143,11 @@
       "default": "./lib/types/types.js"
     },
     "./catalog": {
+
+## 10. 通知投递与客户端契约(计划 6 走查修正,2026-12-14,来源:DSH 源码 dsh-schedule / dsh-api-session-controller / dsh-agent-loop)
+
+- **唤醒 agent 用 `agent.followup(message)`,不是 inbox.splice**:splice 只把消息放进 next-turn 队列,要等下一个 turn 才消费(表现为「待发送,用户再发一条才插队」);followup 投递即唤醒 agent 起新轮。DSH 定时任务投递(dsh-schedule send())即 createUserMessage({content:[{type:'text',text}],source:{kind}})+ agent.followup。
+- **live agent 查找**:`ctx.agents.get(sessionId)`(会话 id 即 agent id);未命中时忽略。投递异常一律吞掉,绝不影响审批主流程。
+- **提交方会话记录**:提交工具 exec.agent.id 记入候选/定义提案(submitterSession),审批后按它投递;批量定义审批按提交方会话合并成一条汇总。
+- **客户端页面契约(以已装第三方插件源码为准)**:工厂返回 {inject:[服务名],apply(ctx)};slots.inject('main', () => slots.register(...)) 用普通回调;页面 fetch 用文档相对路径(不带前导斜杠,`<base href="./">`);sidebar.panellist + main 同 key 由侧边栏 selectPanel 打开。
+- **GitHub 同步**:网络可用时直接 git push(force 推完整历史)比 Git Data API 好;API 上传需限流(并发 2 + 次速率限制退避)。
