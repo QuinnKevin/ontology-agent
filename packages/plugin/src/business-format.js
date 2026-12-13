@@ -75,12 +75,12 @@ export function formatPreview(value) {
   const tables = value?.tables ?? [];
   if (tables.length === 0) return '数据源中没有可预览的表。';
   const lines = tables.map(t => {
-    const cols = (t.columns ?? []).map(c => `${LABELS[c.name] ?? c.name}(${c.type})`).join('、');
+    const cols = (t.columns ?? []).map(c => `${c.name}(${c.type})`).join('、');
     const samples = (t.sample ?? []).join(' | ');
-    return `${LABELS[t.table] ?? t.table}表:字段 ${cols}${samples ? `;样本:${samples}` : ''}`;
+    return `${t.table}表:字段 ${cols}${samples ? `;样本:${samples}` : ''}`;
   });
   const note = value?.domainNote ? `领域说明:${value.domainNote}` : '';
-  return `数据源共 ${tables.length} 张表。${lines.join(';')}。${note}`;
+  return `数据源共 ${tables.length} 张表。以下为表名与列名的原始字段名(建模请逐字使用,不要翻译):${lines.join(';')}。${note}`;
 }
 
 export function formatScenarioLoad(value) {

@@ -23,7 +23,8 @@ test('previewSource reads schema tables and sample rows', async () => {
     assert.ok(r[0].columns.some((c: any) => c.name === 'customer_name'));
     assert.ok(r[0].sample.some((s: string) => s.includes('C-1')), JSON.stringify(r[0]));
     const text = formatPreview({ tables: r });
-    assert.ok(text.includes('客户'));
+    assert.ok(text.includes('customer'));
+    assert.ok(text.includes('原始字段名'));
     assert.ok(text.includes('ACME Inc.'));
     assert.ok(!text.includes('CREATE TABLE'));
   } finally { await rm(dir, { recursive: true, force: true }); }

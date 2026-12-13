@@ -18,6 +18,18 @@
               packing-list: {}
               invoice: {}
               payment: {}
+              quotation-line: {}
+              shipment: {}
+              reconciliation: {}
+              expense: {}
+              document: {}
+              country: {}
+              currency: {}
+              incoterm: {}
+              customer-level: {}
+              order-status: {}
+              payment-term: {}
+              product-category: {}
             actionGrants:
               - confirm-inquiry
               - create-quotation
@@ -38,6 +50,18 @@
               packing-list: {}
               invoice: {}
               payment: {}
+              quotation-line: {}
+              shipment: {}
+              reconciliation: {}
+              expense: {}
+              document: {}
+              country: {}
+              currency: {}
+              incoterm: {}
+              customer-level: {}
+              order-status: {}
+              payment-term: {}
+              product-category: {}
             actionGrants:
               - create-order
           - name: finance
@@ -54,6 +78,18 @@
               packing-list: {}
               invoice: {}
               payment: {}
+              quotation-line: {}
+              shipment: {}
+              reconciliation: {}
+              expense: {}
+              document: {}
+              country: {}
+              currency: {}
+              incoterm: {}
+              customer-level: {}
+              order-status: {}
+              payment-term: {}
+              product-category: {}
             actionGrants:
               - create-invoice
               - record-payment
