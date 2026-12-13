@@ -68,6 +68,29 @@ export function apply(ctx, config) {
         path: '/api/agent-platform/ontology-snapshot', methods: ['GET'], requestBody: 'buffered',
         fetch: async () => Response.json(await buildSnapshot(svc), { headers: { 'Cache-Control': 'no-store' } }),
       }), 'agent-platform: ontology snapshot route');
+      scope.effect(() => scope.connection.fetch.register({
+        path: '/api/agent-platform/switch-role', methods: ['POST'], requestBody: 'buffered',
+        fetch: async (request) => { const body = await request.json(); try { svc.switchRole(body.role); return Response.json({ ok: true, current_role: svc.currentRole }); } catch (e) { return Response.json({ ok: false, error: businessError(e) }); } },
+      }), 'agent-platform: switch role route');
+      scope.effect(() => scope.connection.fetch.register({
+        path: '/api/agent-platform/switch-mode', methods: ['POST'], requestBody: 'buffered',
+        fetch: async (request) => { const body = await request.json(); try { svc.switchMode(body.mode); return Response.json({ ok: true, mode: svc.mode }); } catch (e) { return Response.json({ ok: false, error: businessError(e) }); } },
+      }), 'agent-platform: switch mode route');
+      scope.effect(() => scope.connection.fetch.register({
+        path: '/api/agent-platform/review-candidate', methods: ['POST'], requestBody: 'buffered',
+        fetch: async (request) => {
+          const body = await request.json();
+          try {
+            if (body.decision === 'approve') {
+              await svc.approve(body.candidate_id, svc.currentRole);
+              const executed = await svc.executeCandidate(body.candidate_id);
+              return Response.json({ ok: true, status: executed.status, changes: executed.changes });
+            }
+            await svc.reject(body.candidate_id, svc.currentRole, body.reason ?? '工作台驳回');
+            return Response.json({ ok: true, status: 'rejected' });
+          } catch (e) { return Response.json({ ok: false, error: businessError(e) }); }
+        },
+      }), 'agent-platform: review candidate route');
     })
     ctx.tools.register(defineTool({
       name: 'ontology_list_candidates',

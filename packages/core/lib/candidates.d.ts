@@ -19,6 +19,7 @@ export interface Candidate {
     level: ConsequenceLevel;
     status: CandidateStatus;
     sourceKey?: string;
+    owner?: string;
     createdAt: number;
     ttlMs: number;
     decisions: Decision[];
@@ -53,6 +54,7 @@ export interface ProposeInput {
     reasoning: string;
     level: ConsequenceLevel;
     sourceKey?: string;
+    owner?: string;
 }
 export interface CandidateQueue {
     propose(input: ProposeInput): Promise<string>;

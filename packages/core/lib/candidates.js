@@ -82,7 +82,7 @@ export function createCandidateQueue(storage, opts = {}) {
             const id = randomUUID();
             await persist({
                 id, action: input.action, params: input.params, evidence: input.evidence, reasoning: input.reasoning,
-                level: input.level, status: 'pending', sourceKey: input.sourceKey,
+                level: input.level, status: 'pending', sourceKey: input.sourceKey, owner: input.owner,
                 createdAt: Date.now(), ttlMs, decisions: [],
             });
             return id;

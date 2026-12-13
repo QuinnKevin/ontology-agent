@@ -1,5 +1,16 @@
 /** 工作台视图模型(纯函数):把平台快照整理成页面可渲染的结构。 */
 export const LEVEL_TEXT = { read: '只读', 'internal-write': '内部写', 'external-effect': '外部效果' };
+export const STATUS_TEXT = { pending: '待批准', approved: '已批准', rejected: '已驳回', expired: '已过期', revoked: '已撤销', executing: '执行中', succeeded: '执行成功', failed: '执行失败', disposed: '已处置' };
+
+/** 审核队列四分类:待处理 / 我提交的 / 已过期 / 已处置(历史)。 */
+export function classifyCandidates(candidates, currentRole) {
+  const list = candidates ?? [];
+  const pending = list.filter(c => c.status === 'pending');
+  const mine = list.filter(c => c.owner === currentRole);
+  const expired = list.filter(c => c.status === 'expired');
+  const disposed = list.filter(c => ['succeeded', 'failed', 'rejected', 'revoked', 'disposed'].includes(c.status));
+  return { pending, mine, expired, disposed };
+}
 
 export function buildWorkbenchModel(snap) {
   const ontology = snap?.ontology ?? {};
