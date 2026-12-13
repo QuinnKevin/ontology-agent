@@ -118,7 +118,7 @@ export function apply(ctx, config) {
       name: 'ontology_load_scenario',
       description: '载入 B2B 演示场景包(mode 省略或 load):先清空平台全部数据,导入演示基础数据(客户/联系人/产品/供应商/询盘),并提交预置本体定义候选,随后系统向用户发起批准/拒绝询问,批准后定义生效。mode=reset 时仅清空平台数据(移除场景包)。',
       parameters: {
-        mode: { type: 'string', required: false, description: '可选:省略或 load=载入场景包;reset=仅清空数据。' },
+        mode: { type: 'string', description: '可选:省略或 load=载入场景包;reset=仅清空数据。' },
       },
       output: genericOutput((args, value) => formatScenarioLoad(value)),
       execute: async (args, exec) => {
