@@ -34,3 +34,18 @@ test('formatSubmit create change drops id from params text', () => {
   assert.ok(text.includes('金额 800.00'));
   assert.ok(!text.includes('id Q-1'));
 });
+
+test('businessError maps missing-comparison sentinels to Chinese', () => {
+  const e = new ValidationError('validation failed: [{"rule":"equals","expected":"value present","actual":"missing"}]');
+  const text = businessError(e);
+  assert.ok(text.includes('缺少可比较的数值'));
+  assert.ok(!text.includes('value present'));
+  assert.ok(!text.includes('missing'));
+});
+
+test('formatQuery labels object type in found branch', () => {
+  const text = formatQuery('order', { found: true, instance: { id: 'SO-1', props: { status: '已结算' } } });
+  assert.ok(text.includes('查询「订单」'));
+  assert.ok(text.includes('已结算'));
+  assert.ok(!text.includes('「order」'));
+});

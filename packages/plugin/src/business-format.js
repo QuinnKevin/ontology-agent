@@ -7,8 +7,8 @@ const rowText = (r) => {
 };
 
 export function formatQuery(objectType, value) {
-  if (value?.found === false) return `查询「${objectType}」:未找到该记录。`;
-  if (value?.found === true && value.instance) return `查询「${objectType}」:找到记录 ${rowText(value.instance)}。`;
+  if (value?.found === false) return `查询「${LABELS[objectType] ?? objectType}」:未找到该记录。`;
+  if (value?.found === true && value.instance) return `查询「${LABELS[objectType] ?? objectType}」:找到记录 ${rowText(value.instance)}。`;
   const rows = value?.rows ?? [];
   if (rows.length === 0) return `查询「${LABELS[objectType] ?? objectType}」:没有记录(可能尚未录入数据,或你的角色不可见)。`;
   const lines = rows.map((r, i) => `第 ${i + 1} 条 ${rowText(r)}`).join(';');
@@ -65,8 +65,9 @@ export function formatScenarioLoad(value) {
   const imported = imports.map(i => `${LABELS[i.objectType] ?? i.objectType} ${i.result?.imported ?? 0} 条`).join('、');
   const errors = value?.errors ?? [];
   const ids = (value?.ids ?? []).length;
-  const outcomeText = { 'allowed-once': '已批准', rejected: '已驳回', unavailable: '无人应答,候选保留待确认', blocked: '载入未完成', cancelled: '已取消' }[value?.outcome] ?? value?.outcome;
+  const outcomeText = { 'allowed-once': '已批准', rejected: '已驳回', unavailable: '无人应答,候选保留待确认', blocked: '载入未完成', failed: '载入未完成', cancelled: '已取消' }[value?.outcome] ?? value?.outcome;
   const errText = errors.length > 0 ? `载入问题:${errors.map(e => e.reason).join(';')}` : '';
+  if (value?.outcome === 'failed' || value?.outcome === 'blocked') return `载入未完成:${errText}。${value?.cleared === false ? '平台数据未受影响,可修正后重试。' : '平台数据已被清空,可重新载入。'}`;
   return `场景包已载入:导入${imported};已提交本体定义候选 ${ids} 条(${outcomeText})${errText ? ';' + errText : ''}。`;
 }
 
@@ -123,8 +124,10 @@ export function businessError(e) {
       try {
         const diffs = JSON.parse(msg.slice(i));
         const parts = diffs.map(d => {
+          if (d.rule === 'equals' && (d.expected === 'value present' || d.actual === 'missing')) return '缺少可比较的数值,请先确认单据已存在';
           if (d.rule === 'equals' && d.expected !== undefined && d.actual !== undefined) return `数值不一致(应为 ${d.expected},实际 ${d.actual})`;
           if (d.rule === 'equals') return '数值不一致';
+          if (d.rule === 'in-range' && (d.expected === 'value present' || d.actual === 'missing')) return '缺少可比较的数值,请先确认单据已存在';
           if (d.rule === 'in-range') return '数值超出允许范围';
           return '校验未通过';
         });

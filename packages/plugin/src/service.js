@@ -1,7 +1,7 @@
 import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, importCsv, reviewProposal } from '@agent-platform/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadScenarioFiles } from './scenario-loader.js';
+import { loadScenarioFiles, preflightScenario } from './scenario-loader.js';
 
 /** @typedef {import('@agent-platform/core').RoleDef} RoleDef */
 /** @typedef {import('@agent-platform/core').Filter} Filter */
@@ -109,14 +109,16 @@ export class OntologyService {
   }
   async loadScenario(scenarioDir) {
     await this.ready();
-    await this.resetAll();
     let entries = [];
-    try { entries = JSON.parse(await readFile(join(scenarioDir, 'ontology-candidates.json'), 'utf8')); } catch { return { entries: [], imports: [], errors: [{ file: 'ontology-candidates.json', reason: '清单文件缺失或不可解析' }], ids: [] }; }
+    try { entries = JSON.parse(await readFile(join(scenarioDir, 'ontology-candidates.json'), 'utf8')); } catch { return { outcome: 'failed', cleared: false, entries: [], imports: [], errors: [{ file: 'ontology-candidates.json', reason: '清单文件缺失或不可解析' }], ids: [] }; }
+    const pre = await preflightScenario(scenarioDir, entries);
+    if (pre.errors.length > 0) return { outcome: 'failed', cleared: false, entries: [], imports: [], errors: pre.errors, ids: [] };
+    await this.resetAll();
     const loaded = await loadScenarioFiles(scenarioDir, this.storage, entries);
     const { imports, errors } = loaded;
-    if (errors.length > 0) return { entries: [], imports, errors, ids: [] };
+    if (errors.length > 0) { await this.resetAll(); return { outcome: 'failed', cleared: true, entries: [], imports, errors, ids: [] }; }
     const ids = await this.proposeDefinitions(entries);
-    return { entries, imports, errors, ids };
+    return { outcome: 'loaded', cleared: true, entries, imports, errors, ids };
   }
   async propose(input) {
     await this.ready();

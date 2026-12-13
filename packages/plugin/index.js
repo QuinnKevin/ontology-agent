@@ -126,13 +126,13 @@ export function apply(ctx, config) {
           const mode = args.mode ?? 'load';
           if (mode === 'reset') { await svc.resetAll(); return { mode: 'reset', reset_done: true, imports: [], errors: [], ids: [] }; }
           const r = await svc.loadScenario(scenarioDir);
-          if (r.errors.length > 0) return { mode: 'load', imports: r.imports, errors: r.errors, ids: [], outcome: 'blocked' };
+          if (r.outcome === 'failed') return { mode: 'load', imports: r.imports, errors: r.errors, ids: [], outcome: 'failed', cleared: r.cleared };
           const agent = exec.agent ?? currentAgent;
-          if (!agent) return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome: 'unavailable' };
+          if (!agent) return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome: 'unavailable', cleared: r.cleared };
           const outcome = await ctx.approval.request({ agent, toolName: 'ontology_load_scenario', reason: `演示场景已载入,本体定义候选 ${r.ids.length} 条待批准。请批准或拒绝。` });
-          if (outcome === 'allowed-once') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'accept' })), role); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome }; }
-          if (outcome === 'rejected') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome }; }
-          return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome };
+          if (outcome === 'allowed-once') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'accept' })), role); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome, cleared: r.cleared }; }
+          if (outcome === 'rejected') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome, cleared: r.cleared }; }
+          return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome, cleared: r.cleared };
         } catch (e) { throw new Error(businessError(e)); }
       },
     })),

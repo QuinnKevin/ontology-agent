@@ -20,7 +20,7 @@ export class OntologyService {
   executeCandidate(id: string): Promise<{ id: string; status: string; changes?: unknown[]; error?: string }>;
   runFunctions(def: { objectType: string; functions: ActionFunction[] }, params: Record<string, unknown>): Promise<unknown[]>;
   resetAll(): Promise<void>;
-  loadScenario(scenarioDir: string): Promise<{ entries: ProposalEntry[]; imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[]; ids: string[] }>;
+  loadScenario(scenarioDir: string): Promise<{ outcome: 'loaded' | 'failed'; cleared: boolean; entries: ProposalEntry[]; imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[]; ids: string[] }>;
   auditQuery(filter: { objectType?: string; actor?: string; from?: string; to?: string }): Promise<unknown[]>;
   proposeDefinitions(entries: ProposalEntry[]): Promise<string[]>;
   listDefinitionProposals(): Promise<ProposalEntry[]>;

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openStorage } from '@agent-platform/core';
 import { OntologyService } from '../src/service.js';
-import { validateDefinitionEntries, buildDefinitionFromEntries, loadScenarioFiles } from '../src/scenario-loader.js';
+import { validateDefinitionEntries, buildDefinitionFromEntries, loadScenarioFiles, preflightScenario } from '../src/scenario-loader.js';
 
 const MINI_ENTRIES = [
   { id: 'o-customer', kind: 'object', content: { name: 'customer', properties: [{ name: 'name', type: 'text', required: true }, { name: 'owner', type: 'text', required: true }] }, evidence: [{ ref: 'customers.csv' }] },
@@ -45,6 +45,19 @@ test('buildDefinitionFromEntries maps objects, links and actions', () => {
   assert.deepEqual(def.actions.map((a: any) => a.name), ['settle-order']);
 });
 
+test('preflightScenario reports missing files and bad entries without touching storage', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'scenario-pre-'));
+  try {
+    await mkdir(join(dir, 'data'), { recursive: true });
+    await writeFile(join(dir, 'data', 'customers.csv'), 'id,name,owner\nC-1,ACME,sales\n');
+    const bad = [...MINI_ENTRIES, { id: 'bad-1', kind: 'action', content: { name: 'x', objectType: 'order', params: [], checks: [], level: 'dangerous', functions: [] }, evidence: [{ ref: 'x' }] }];
+    const r1 = await preflightScenario(dir, bad as any);
+    assert.ok(r1.errors.some((e: any) => e.reason.includes('bad-1')));
+    const r2 = await preflightScenario(dir, MINI_ENTRIES as any);
+    assert.ok(r2.errors.some((e: any) => e.file === 'contacts.csv'));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test('loadScenarioFiles imports base CSVs with zero errors', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'scenario-'));
   const dataDir = await mkdtemp(join(tmpdir(), 'scenario-data-'));
@@ -75,6 +88,25 @@ test('service.loadScenario resets, imports and proposes definitions', async () =
     const rows = await svc.query('customer', {}, 'sales');
     assert.equal(rows.length, 1);
     assert.deepEqual(await svc.query('old', {}, 'sales'), []);
+  } finally { await rm(dir, { recursive: true, force: true }); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('service.loadScenario failure leaves existing data untouched', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'scenario-fail-'));
+  const dataDir = await mkdtemp(join(tmpdir(), 'scenario-fail-data-'));
+  try {
+    await mkdir(join(dir, 'data'), { recursive: true });
+    await writeFile(join(dir, 'ontology-candidates.json'), JSON.stringify(MINI_ENTRIES));
+    const roles: any = [{ name: 'sales', objectGrants: { customer: {}, order: {} }, actionGrants: ['settle-order'] }];
+    const svc = new OntologyService({ dataDir: dataDir, roles });
+    await svc.saveOntology({ objects: [{ name: 'order', properties: [] }], links: [], actions: [] } as any);
+    await svc.importCsv('id,name\nOLD-1,stale\n', { name: 'name' }, 'order');
+    const r = await svc.loadScenario(dir);
+    assert.equal(r.outcome, 'failed');
+    assert.equal(r.cleared, false);
+    assert.ok(r.errors.length > 0);
+    const rows = await svc.query('order', {}, 'sales');
+    assert.equal(rows.length, 1);
   } finally { await rm(dir, { recursive: true, force: true }); await rm(dataDir, { recursive: true, force: true }); }
 });
 

@@ -101,3 +101,12 @@ export async function loadScenarioFiles(scenarioDir, storage, entries) {
   }
   return { entries, imports, errors };
 }
+
+/** 载入前预检(不写任何数据):条目校验 + 数据文件可读性。全过再执行载入。 */
+export async function preflightScenario(scenarioDir, entries) {
+  const errors = validateDefinitionEntries(entries).map(reason => ({ file: 'ontology-candidates.json', reason }));
+  for (const spec of SCENARIO_SPEC) {
+    try { await readFile(join(scenarioDir, 'data', spec.file), 'utf8'); } catch { errors.push({ file: spec.file, reason: '文件缺失' }); }
+  }
+  return { errors };
+}
