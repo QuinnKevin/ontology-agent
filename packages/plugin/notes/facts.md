@@ -155,3 +155,9 @@
 
 - 通知按「提交方会话 + 20 秒滑动窗口」合并:窗口内该会话的全部审批(候选与定义、批了几条)聚成一条(每行前缀「- 」);窗口结束只回窗口内已决定的部分;之后新审批开新窗、再发一条;不同提交方会话各收各的。
 - 实现:createNotifyCoalescer(send, windowMs) 纯函数 + 路由侧 queue;dispose 清计时器。
+## 12. 项目改名 ontology-agent(2026-12-14)
+
+- GitHub 仓库:QuinnKevin/agent-platform → QuinnKevin/ontology-agent(旧 URL 自动重定向);本地目录 D:\dsh\diaoyan\ontology-agent;远端 origin 已更新。
+- 包名:@agent-platform/* → @ontology-agent/*(plugin/core 包名、导入、客户端模块 id、锁文件、人设 moduleName);根工作区名 ontology-agent。
+- 保持不变(内部标识,非项目名):插件行 id agent-platform-host、预设行 id preset-ontology-demo、API 路由前缀 api/agent-platform/*、面板 key agent-platform-workbench、数据目录 agent-platform-data——改名会破坏已装环境与存量数据,故不动。
+- 本机已按新包重装:remove_bundle 旧包 → install_bundle 新目录 → 两行 applied;重启 DSH 生效。
