@@ -20,6 +20,8 @@ export interface Candidate {
     status: CandidateStatus;
     sourceKey?: string;
     owner?: string;
+    /** 提交方会话 id(agent 会话),审批后用于向其投递结果通知;存量数据无此字段。 */
+    submitterSession?: string;
     createdAt: number;
     ttlMs: number;
     decisions: Decision[];
@@ -55,6 +57,7 @@ export interface ProposeInput {
     level: ConsequenceLevel;
     sourceKey?: string;
     owner?: string;
+    submitterSession?: string;
 }
 export interface CandidateQueue {
     propose(input: ProposeInput): Promise<string>;

@@ -1,4 +1,4 @@
-import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, runGuards, importCsv, reviewProposal, nextDocId as coreNextDocId, applyCalcAndDefaults } from '@agent-platform/core';
+import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, runGuards, importCsv, reviewProposal, validateFieldReferences, nextDocId as coreNextDocId, applyCalcAndDefaults } from '@agent-platform/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC, validateDefinitionEntries, buildDefinitionFromEntries, readDomainGuide, matchObject, parseHeader } from './scenario-loader.js';
@@ -248,6 +248,15 @@ export class OntologyService {
   async proposeDefinitions(entries) {
     await this.ready();
     if (this.mode !== 'admin') throw new Error('当前是业务模式:本体定义的管理(生成/修改/删除)需先在本体工作台切换到本体管理模式后再操作(对话中不切换)。');
+    // 提交即校验:动作字段引用必须存在于(当前本体 + 同批新对象)中,坏候选不进队列
+    const batchObjects = entries.filter(e => e.kind === 'object').map(e => e.content);
+    const merged = {
+      objects: [...(this.ontology?.objects ?? []), ...batchObjects],
+      links: [...(this.ontology?.links ?? []), ...entries.filter(e => e.kind === 'link').map(e => e.content)],
+      actions: [...(this.ontology?.actions ?? []), ...entries.filter(e => e.kind === 'action').map(e => e.content)],
+    };
+    const crossErrors = validateFieldReferences(merged);
+    if (crossErrors.length > 0) throw new Error(`字段引用校验未通过:${crossErrors.join(';')}。请按真实字段名重新生成后再提交。`);
     return this.proposeDefinitionsUnchecked(entries);
   }
   async proposeDefinitionsUnchecked(entries) {

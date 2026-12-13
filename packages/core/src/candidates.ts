@@ -10,6 +10,8 @@ export interface Candidate {
   id: string; action: string; params: Record<string, unknown>;
   evidence: { ref: string; note?: string }[]; reasoning: string;
   level: ConsequenceLevel; status: CandidateStatus; sourceKey?: string; owner?: string;
+  /** 提交方会话 id(agent 会话),审批后用于向其投递结果通知;存量数据无此字段。 */
+  submitterSession?: string;
   createdAt: number; ttlMs: number; decisions: Decision[]; nooneAvailable?: boolean;
   duplicate?: boolean; execution?: { changes: unknown; idempotencyKey?: string; at: string; error?: string };
 }
@@ -18,7 +20,7 @@ export class PermissionError extends Error { constructor(m: string) { super(m); 
 export class ValidationError extends Error { constructor(m: string) { super(m); this.name = 'ValidationError'; } }
 export class IdempotencyError extends Error { constructor(m: string) { super(m); this.name = 'IdempotencyError'; } }
 
-export interface ProposeInput { action: string; params: Record<string, unknown>; evidence: { ref: string; note?: string }[]; reasoning: string; level: ConsequenceLevel; sourceKey?: string; owner?: string; }
+export interface ProposeInput { action: string; params: Record<string, unknown>; evidence: { ref: string; note?: string }[]; reasoning: string; level: ConsequenceLevel; sourceKey?: string; owner?: string; submitterSession?: string; }
 export interface CandidateQueue {
   propose(input: ProposeInput): Promise<string>;
   approve(id: string, actor: string): Promise<void>;
@@ -82,7 +84,7 @@ export function createCandidateQueue(storage: Storage, opts: { ttlMs?: number; c
       const id = randomUUID();
       await persist({
         id, action: input.action, params: input.params, evidence: input.evidence, reasoning: input.reasoning,
-        level: input.level, status: 'pending', sourceKey: input.sourceKey, owner: input.owner,
+        level: input.level, status: 'pending', sourceKey: input.sourceKey, owner: input.owner, submitterSession: input.submitterSession,
         createdAt: Date.now(), ttlMs, decisions: [],
       });
       return id;
