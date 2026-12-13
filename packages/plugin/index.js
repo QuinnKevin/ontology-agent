@@ -61,7 +61,7 @@ export function apply(ctx, config) {
           const evMap = await resolveEvidence(args.evidence ?? [], svc, role());
           const evText = formatEvidence(args.evidence ?? [], (t, id) => evMap.get(`${t}:${id}`) ?? null);
           const allowedRoles = (svc.opts?.roles ?? []).filter(r => (r.actionGrants ?? []).includes(args.action)).map(r => ROLE_LABELS[r.name] ?? r.name);
-          const roleHint = allowedRoles.length > 0 ? `,需${allowedRoles.join('/')}批准` : '';
+          const roleHint = allowedRoles.length > 0 ? `,需${allowedRoles.join('/')}批准` : ',该动作尚未配置审批授权,需管理员补授权后才能批准';
           const outcome = await ctx.approval.request({ agent, toolName: 'ontology_submit_candidate', reason: `候选:动作「${args.action}」,理由:${args.reasoning ?? ''}${evText ? `,依据:${evText}` : ''}${roleHint},当前身份:${ROLE_LABELS[role()] ?? role()}。请批准或拒绝。` });
           const approved = await applyApproval(svc, id, role(), outcome);
           if (approved.status === 'approved') { const executed = await svc.executeCandidate(id); return { ...approved, execution: executed.status, changes: executed.changes }; }
