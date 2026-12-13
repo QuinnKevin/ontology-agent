@@ -11,6 +11,7 @@ export interface AuditRecord {
 }
 export interface AuditQuery {
     objectType?: string;
+    objectId?: string;
     actor?: string;
     from?: string;
     to?: string;

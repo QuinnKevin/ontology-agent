@@ -7,3 +7,4 @@ export * from './candidates.js';
 export * from './audit.js';
 export * from './import.js';
 export * from './ontology-proposal.js';
+export * from './ids.js';

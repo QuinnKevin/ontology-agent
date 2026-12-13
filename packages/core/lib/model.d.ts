@@ -51,6 +51,10 @@ export interface ActionDef {
     checks: CheckDef[];
     level: ConsequenceLevel;
     functions: ActionFunction[];
+    affected?: {
+        objectType: string;
+        idParam: string;
+    }[];
 }
 export interface OntologyDef {
     objects: ObjectTypeDef[];

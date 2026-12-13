@@ -21,7 +21,7 @@ export class OntologyService {
   runFunctions(def: { objectType: string; functions: ActionFunction[] }, params: Record<string, unknown>): Promise<unknown[]>;
   resetAll(): Promise<void>;
   loadScenario(scenarioDir: string): Promise<{ outcome: 'loaded' | 'failed'; cleared: boolean; entries: ProposalEntry[]; imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[]; ids: string[] }>;
-  auditQuery(filter: { objectType?: string; actor?: string; from?: string; to?: string }): Promise<unknown[]>;
+  auditQuery(filter: { objectType?: string; objectId?: string; actor?: string; from?: string; to?: string }): Promise<unknown[]>;
   proposeDefinitions(entries: ProposalEntry[]): Promise<string[]>;
   listDefinitionProposals(): Promise<ProposalEntry[]>;
   reviewDefinitions(decisions: ReviewDecision[], actor: string): Promise<{ applied: OntologyDef; errors: string[]; reviewed: ProposalEntry[]; changes: unknown[] }>;

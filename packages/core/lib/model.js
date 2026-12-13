@@ -49,6 +49,10 @@ export function validateOntology(def) {
             if (f.props !== undefined && (typeof f.props !== 'object' || f.props === null || Array.isArray(f.props)))
                 errors.push(`invalid-function: ${a.name}: props must be object`);
         }
+        for (const af of a.affected ?? []) {
+            if (typeof af !== 'object' || af === null || !seen.has(af.objectType) || typeof af.idParam !== 'string' || !af.idParam.trim())
+                errors.push(`invalid-affected: ${a.name}: ${JSON.stringify(af)}`);
+        }
     }
     return { errors };
 }

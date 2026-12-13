@@ -1,7 +1,11 @@
-import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, importCsv, reviewProposal } from '@agent-platform/core';
+import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, importCsv, reviewProposal, nextDocId as coreNextDocId } from '@agent-platform/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadScenarioFiles, preflightScenario } from './scenario-loader.js';
+
+/** 对象类型 → 单据编号前缀(演示口径)。未列出的对象用 R 前缀。 */
+const ID_PREFIXES = { customer: 'C', contact: 'CT', product: 'P', inquiry: 'X', quotation: 'Q', 'quotation-line': 'QL', order: 'SO', 'order-line': 'OL', supplier: 'S', 'purchase-order': 'PO', shipment: 'SH', 'packing-list': 'PL', invoice: 'INV', payment: 'PY', reconciliation: 'RC', expense: 'EX', document: 'DOC' };
+const affectedOf = (def, params) => (def?.affected ?? []).map(a => ({ objectType: a.objectType, id: String(params?.[a.idParam] ?? '') })).filter(a => a.id);
 
 /** @typedef {import('@agent-platform/core').RoleDef} RoleDef */
 /** @typedef {import('@agent-platform/core').Filter} Filter */
@@ -64,7 +68,7 @@ export class OntologyService {
     try {
       const changes = await this.runFunctions(def, c.params);
       await this.queue.succeed(id, changes, def.level === 'external-effect' ? `idem-${id}` : undefined);
-      await this.audit.appendExecution({ objectType: def.objectType, objectId: id, actor: '', at: new Date().toISOString(), detail: { changes, params: c.params } });
+      await this.audit.appendExecution({ objectType: def.objectType, objectId: id, actor: '', at: new Date().toISOString(), detail: { changes, params: c.params, affected: affectedOf(def, c.params) } });
       return { id, status: 'succeeded', changes };
     } catch (e) {
       await this.queue.fail(id, String(e));
@@ -77,8 +81,8 @@ export class OntologyService {
     for (const f of fns) {
       if (f.fn === 'create-instance') {
         const objectType = f.objectType ?? def.objectType;
-        const id = params.id ?? `auto-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-        const props = { ...params }; delete props.id;
+        const id = params.id ?? await this.nextDocId(objectType);
+        const props = { ...(f.props ?? {}), ...params }; delete props.id;
         await this.storage.appendInstance(objectType, id, props);
         changes.push({ fn: 'create-instance', objectType, id });
       } else if (f.fn === 'update-instance') {
@@ -93,6 +97,13 @@ export class OntologyService {
       }
     }
     return changes;
+  }
+  async nextDocId(objectType) {
+    await this.ready();
+    const prefix = ID_PREFIXES[objectType] ?? 'R';
+    const ids = [];
+    for await (const r of this.storage.scan(objectType)) ids.push(r.id);
+    return coreNextDocId(prefix, ids);
   }
   async resetAll() {
     await this.ready();
@@ -125,13 +136,14 @@ export class OntologyService {
     const def = this.ontology?.actions.find(a => a.name === input.action);
     if (!def) throw new Error(`no such action: ${input.action}`);
     const id = await this.queue.propose({ ...input, level: def.level });
-    await this.audit.appendProposal({ objectType: def.objectType, objectId: id, actor: 'agent', at: new Date().toISOString(), detail: { action: input.action, params: input.params, reasoning: input.reasoning, evidence: input.evidence } });
+    await this.audit.appendProposal({ objectType: def.objectType, objectId: id, actor: 'agent', at: new Date().toISOString(), detail: { action: input.action, params: input.params, reasoning: input.reasoning, evidence: input.evidence, affected: affectedOf(def, input.params) } });
     return id;
   }
   async approve(id, actor) {
     await this.ready(); await this.queue.approve(id, actor);
     const c = (await this.queue.list()).find(x => x.id === id);
-    await this.audit.appendDecision({ objectType: c?.action ?? '', objectId: id, actor, at: new Date().toISOString(), detail: { decision: 'approve' } });
+    const def = this.ontology?.actions.find(a => a.name === c?.action);
+    await this.audit.appendDecision({ objectType: c?.action ?? '', objectId: id, actor, at: new Date().toISOString(), detail: { decision: 'approve', affected: affectedOf(def, c?.params ?? {}) } });
   }
   async reject(id, actor, reason) {
     await this.ready(); await this.queue.reject(id, actor, reason);

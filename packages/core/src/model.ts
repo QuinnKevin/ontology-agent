@@ -7,7 +7,7 @@ export interface FieldRef { source: 'param' | 'instance'; paramName?: string; ty
 export type CheckDef = { kind: 'equals'; left: FieldRef; right: FieldRef } | { kind: 'in-range'; field: FieldRef; min?: number; max?: number };
 export interface ParamDef { name: string; type: PropertyType; required: boolean; }
 export type ActionFunction = 'create-instance' | 'update-instance' | { fn: 'create-instance' | 'update-instance'; objectType?: string; idParam?: string; props?: Record<string, unknown> };
-export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: ActionFunction[]; }
+export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: ActionFunction[]; affected?: { objectType: string; idParam: string }[]; }
 export interface OntologyDef { objects: ObjectTypeDef[]; links: LinkDef[]; actions: ActionDef[]; }
 
 const VALID_LEVELS: ConsequenceLevel[] = ['read', 'internal-write', 'external-effect'];
@@ -46,6 +46,9 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
       if (f.objectType !== undefined && !seen.has(f.objectType)) errors.push(`invalid-function: ${a.name}: target object ${f.objectType} missing`);
       if (f.idParam !== undefined && typeof f.idParam !== 'string') errors.push(`invalid-function: ${a.name}: idParam must be string`);
       if (f.props !== undefined && (typeof f.props !== 'object' || f.props === null || Array.isArray(f.props))) errors.push(`invalid-function: ${a.name}: props must be object`);
+    }
+    for (const af of a.affected ?? []) {
+      if (typeof af !== 'object' || af === null || !seen.has(af.objectType) || typeof af.idParam !== 'string' || !af.idParam.trim()) errors.push(`invalid-affected: ${a.name}: ${JSON.stringify(af)}`);
     }
   }
   return { errors };

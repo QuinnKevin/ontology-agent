@@ -18,13 +18,24 @@ export async function createAuditLog(storage) {
                 return [];
             }
             const rows = [];
+            const affectedHit = (r) => {
+                const list = r.detail?.affected ?? [];
+                return list.some(a => (!filter.objectType || a.objectType === filter.objectType) && (!filter.objectId || a.id === filter.objectId));
+            };
+            const changesHit = (r) => {
+                const list = r.detail?.changes ?? [];
+                return list.some(c => (!filter.objectType || c.objectType === filter.objectType) && (!filter.objectId || c.id === filter.objectId));
+            };
             for (const line of content.split('\n')) {
                 if (!line.trim())
                     continue;
                 try {
                     const r = JSON.parse(line);
-                    if (filter.objectType && r.objectType !== filter.objectType)
-                        continue;
+                    if (filter.objectType) {
+                        const own = r.objectType === filter.objectType && (!filter.objectId || r.objectId === filter.objectId);
+                        if (!own && !affectedHit(r) && !changesHit(r))
+                            continue;
+                    }
                     if (filter.actor !== undefined && r.actor !== filter.actor)
                         continue;
                     if (filter.from && r.at < filter.from)
