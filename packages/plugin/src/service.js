@@ -19,7 +19,13 @@ export class OntologyService {
     this.dataDir = opts.dataDir;
     this.ontology = null;
     this.definitionProposals = [];
+    this.currentRole = opts.initialRole ?? 'sales';
     this.readyP = this.init();
+  }
+  switchRole(role) {
+    const known = (this.opts.roles ?? []).some(r => r.name === role);
+    if (!known) throw new Error(`角色不存在: ${role}`);
+    this.currentRole = role;
   }
   async init() {
     this.storage = await openStorage(this.dataDir);

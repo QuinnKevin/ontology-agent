@@ -1,10 +1,12 @@
 import type { Filter, OntologyDef, RoleDef, Candidate, ProposalEntry, ReviewDecision, ActionFunction } from '@agent-platform/core';
-export interface OntologyServiceOptions { dataDir: string; roles: RoleDef[]; }
+export interface OntologyServiceOptions { dataDir: string; roles: RoleDef[]; initialRole?: string; }
 export interface ProposeInput { action: string; params: Record<string, unknown>; evidence: { ref: string; note?: string }[]; reasoning: string; sourceKey?: string; }
 export interface Row { id: string; props: Record<string, unknown>; }
 export class OntologyService {
   constructor(opts: OntologyServiceOptions);
   readonly dataDir: string;
+  currentRole: string;
+  switchRole(role: string): void;
   loadOntology(): Promise<OntologyDef | null>;
   saveOntology(def: OntologyDef): Promise<void>;
   importCsv(csvText: string, mapping: Record<string, string>, targetType: string, def?: OntologyDef): Promise<{ imported: number; skipped: { line: number; reason: string }[]; errors: { line: number; reason: string }[] }>;

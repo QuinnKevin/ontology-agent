@@ -149,9 +149,15 @@ export async function resolveEvidence(evidence, svc, role) {
   return map;
 }
 
+export const ROLE_LABELS = { sales: '业务员', manager: '主管', finance: '财务' };
+
+export function formatRoleSwitch(value) {
+  return `当前审批身份已切换为:${ROLE_LABELS[value?.role] ?? value?.role}。`;
+}
+
 export function businessError(e) {
   const msg = String(e?.message ?? e);
-  if (e?.name === 'PermissionError') return '权限不足:你没有批准该动作的权限,请联系有权限的人处理。';
+  if (e?.name === 'PermissionError') return '权限不足:当前身份没有批准该动作的权限,请切换身份后重试。';
   if (e?.name === 'StateError') return '操作顺序有误:候选当前状态不允许此操作。';
   if (e?.name === 'IdempotencyError') return '该操作已执行过,不会重复执行。';
   if (e?.name === 'ValidationError') {

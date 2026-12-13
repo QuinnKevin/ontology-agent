@@ -18,7 +18,7 @@ const seed = async () => {
 };
 
 test('tool surface has no decision powers', () => {
-  assert.deepEqual(TOOL_NAMES, ['ontology_query', 'ontology_submit_candidate', 'ontology_list_candidates', 'ontology_propose_definition', 'ontology_load_scenario']);
+  assert.deepEqual(TOOL_NAMES, ['ontology_query', 'ontology_submit_candidate', 'ontology_list_candidates', 'ontology_propose_definition', 'ontology_load_scenario', 'ontology_switch_role']);
   assert.ok(!TOOL_NAMES.some(n => /approve|reject|revoke|execute/.test(n)));
 });
 

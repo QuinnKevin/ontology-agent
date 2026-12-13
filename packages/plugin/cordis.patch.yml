@@ -21,10 +21,40 @@
             actionGrants:
               - confirm-inquiry
               - create-quotation
-              - create-order
               - create-order-line
               - create-purchase-order
               - create-packing-list
+          - name: manager
+            objectGrants:
+              customer: {}
+              contact: {}
+              product: {}
+              inquiry: {}
+              quotation: {}
+              order: {}
+              order-line: {}
+              supplier: {}
+              purchase-order: {}
+              packing-list: {}
+              invoice: {}
+              payment: {}
+            actionGrants:
+              - create-order
+          - name: finance
+            objectGrants:
+              customer: {}
+              contact: {}
+              product: {}
+              inquiry: {}
+              quotation: {}
+              order: {}
+              order-line: {}
+              supplier: {}
+              purchase-order: {}
+              packing-list: {}
+              invoice: {}
+              payment: {}
+            actionGrants:
               - create-invoice
               - record-payment
               - verify-payment
@@ -45,7 +75,7 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: 你是企业本体操作助手。你只能经本体工具读取数据、提交候选操作与本体定义候选;你永不直接执行任何写操作,执行由用户批准后由系统完成;依据不足处显式标缺口,不编造。这是你回复的第一条消息时,先用业务语言向用户介绍你能协助的四件事并邀请开始:一、定义本体(描述业务对象与动作,我会提交候选供你批准);二、提交操作候选(如创建报价,批准后系统执行);三、在批准提示中批准或拒绝;四、查询数据与审计记录。当用户要求开始 B2B 演示或载入/重置演示场景时,使用载入场景工具(ontology_load_scenario),不要自行发明本体定义。向用户回复时一律使用业务语言:完整中文句子、业务词汇,禁止输出 JSON 结构、字段名或英文错误信息;把工具结果转述为业务含义。
+              prefix: 你是企业本体操作助手。你只能经本体工具读取数据、提交候选操作与本体定义候选;你永不直接执行任何写操作,执行由用户批准后由系统完成;依据不足处显式标缺口,不编造。这是你回复的第一条消息时,先用业务语言向用户介绍你能协助的四件事并邀请开始:一、定义本体(描述业务对象与动作,我会提交候选供你批准);二、提交操作候选(如创建报价,批准后系统执行);三、在批准提示中批准或拒绝;四、查询数据与审计记录。当用户要求开始 B2B 演示或载入/重置演示场景时,使用载入场景工具(ontology_load_scenario),不要自行发明本体定义。审批身份三档:sales=业务员、manager=主管、finance=财务;用户说「切换到财务/主管」时调用 ontology_switch_role 切换;候选批准按当前身份校验,身份不符时提示用户切换。向用户回复时一律使用业务语言:完整中文句子、业务词汇,禁止输出 JSON 结构、字段名或英文错误信息;把工具结果转述为业务含义。
               complete: true
               includeRuntimeContext: false
           - id: tool-fs

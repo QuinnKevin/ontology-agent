@@ -2,7 +2,7 @@ import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
 import { handleQuery, handleListCandidates, applyApproval } from './src/tool-handlers.js'
-import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatScenarioLoad, formatEvidence, resolveEvidence, businessError } from './src/business-format.js'
+import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError } from './src/business-format.js'
 import { validateDefinitionEntries } from './src/scenario-loader.js'
 import { fileURLToPath } from 'node:url'
 
@@ -23,9 +23,9 @@ const checkEvidence = (evidence) => {
 const genericOutput = (render) => ({ schema: { type: 'object', additionalProperties: true }, render: (args, value) => [{ type: 'text', text: render(args, value) }] });
 
 export function apply(ctx, config) {
-  const svc = new OntologyService({ dataDir: config.dataDir, roles: config.roles ?? [] });
+  const svc = new OntologyService({ dataDir: config.dataDir, roles: config.roles ?? [], initialRole: config.role ?? 'sales' });
   const disposeService = ctx.provide('ontology', svc);
-  const role = config?.role ?? 'sales';
+  const role = () => svc.currentRole;
   let currentAgent = null;
   const offCreated = ctx.on('agent/created', (agent) => { currentAgent = agent; });
 
@@ -39,7 +39,7 @@ export function apply(ctx, config) {
         instance_id: { type: 'string', description: '指定实例 ID 时只查该实例。' },
       },
       output: genericOutput((args, value) => formatQuery(args.object_type, value)),
-      execute: async (args) => { try { return handleQuery(args, svc, role); } catch (e) { throw new Error(businessError(e)); } },
+      execute: async (args) => { try { return handleQuery(args, svc, role()); } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_submit_candidate',
@@ -58,10 +58,12 @@ export function apply(ctx, config) {
           const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
           const agent = exec.agent ?? currentAgent;
           if (!agent) return { candidate_id: id, outcome: 'unavailable', status: 'pending' };
-          const evMap = await resolveEvidence(args.evidence ?? [], svc, role);
+          const evMap = await resolveEvidence(args.evidence ?? [], svc, role());
           const evText = formatEvidence(args.evidence ?? [], (t, id) => evMap.get(`${t}:${id}`) ?? null);
-          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_submit_candidate', reason: `候选:动作「${args.action}」,理由:${args.reasoning ?? ''}${evText ? `,依据:${evText}` : ''}。请批准或拒绝。` });
-          const approved = await applyApproval(svc, id, role, outcome);
+          const allowedRoles = (svc.opts?.roles ?? []).filter(r => (r.actionGrants ?? []).includes(args.action)).map(r => ROLE_LABELS[r.name] ?? r.name);
+          const roleHint = allowedRoles.length > 0 ? `,需${allowedRoles.join('/')}批准` : '';
+          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_submit_candidate', reason: `候选:动作「${args.action}」,理由:${args.reasoning ?? ''}${evText ? `,依据:${evText}` : ''}${roleHint},当前身份:${ROLE_LABELS[role()] ?? role()}。请批准或拒绝。` });
+          const approved = await applyApproval(svc, id, role(), outcome);
           if (approved.status === 'approved') { const executed = await svc.executeCandidate(id); return { ...approved, execution: executed.status, changes: executed.changes }; }
           return approved;
         } catch (e) { throw new Error(businessError(e)); }
@@ -91,8 +93,8 @@ export function apply(ctx, config) {
           if (!agent) return { proposed_ids: ids, outcome: 'unavailable' };
           const summary = entries.map(e => e.kind === 'object' ? `新增对象「${e.content?.name}」` : e.kind === 'action' ? `新增动作「${e.content?.name}」(等级:${e.content?.level})` : e.kind === 'link' ? `新增关系「${e.content?.from}→${e.content?.to}」` : `属性条目 ${e.id}`).join(';');
           const outcome = await ctx.approval.request({ agent, toolName: 'ontology_propose_definition', reason: `本体定义候选 ${ids.length} 条:${summary}。请批准或拒绝。` });
-          if (outcome === 'allowed-once') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'accept' })), role); return { proposed_ids: ids, outcome, errors: r.errors }; }
-          if (outcome === 'rejected') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role); return { proposed_ids: ids, outcome, errors: r.errors }; }
+          if (outcome === 'allowed-once') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'accept' })), role()); return { proposed_ids: ids, outcome, errors: r.errors }; }
+          if (outcome === 'rejected') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role()); return { proposed_ids: ids, outcome, errors: r.errors }; }
           return { proposed_ids: ids, outcome };
         } catch (e) { throw new Error(businessError(e)); }
       },
@@ -118,6 +120,15 @@ export function apply(ctx, config) {
       execute: async (args) => { try { return { records: await svc.auditQuery({ objectType: args.object_type, objectId: args.object_id, actor: args.actor, from: args.from, to: args.to }) }; } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({
+      name: 'ontology_switch_role',
+      description: '切换当前会话的审批身份:sales=业务员、manager=主管、finance=财务。切换只影响权限判定,不影响数据;候选的批准以当前身份校验。',
+      parameters: {
+        role: { type: 'string', required: true, description: '三档:sales(业务员)、manager(主管)、finance(财务)。' },
+      },
+      output: genericOutput((args, value) => formatRoleSwitch(value)),
+      execute: async (args) => { try { svc.switchRole(args.role); return { role: svc.currentRole }; } catch (e) { throw new Error(businessError(e)); } },
+    })),
+    ctx.tools.register(defineTool({
       name: 'ontology_load_scenario',
       description: '载入 B2B 演示场景包(mode 省略或 load):先清空平台全部数据,导入演示基础数据(客户/联系人/产品/供应商/询盘),并提交预置本体定义候选,随后系统向用户发起批准/拒绝询问,批准后定义生效。mode=reset 时仅清空平台数据(移除场景包)。',
       parameters: {
@@ -133,8 +144,8 @@ export function apply(ctx, config) {
           const agent = exec.agent ?? currentAgent;
           if (!agent) return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome: 'unavailable', cleared: r.cleared };
           const outcome = await ctx.approval.request({ agent, toolName: 'ontology_load_scenario', reason: `演示场景已载入,本体定义候选 ${r.ids.length} 条待批准。请批准或拒绝。` });
-          if (outcome === 'allowed-once') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'accept' })), role); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome, cleared: r.cleared }; }
-          if (outcome === 'rejected') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome, cleared: r.cleared }; }
+          if (outcome === 'allowed-once') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'accept' })), role()); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome, cleared: r.cleared }; }
+          if (outcome === 'rejected') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role()); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome, cleared: r.cleared }; }
           return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome, cleared: r.cleared };
         } catch (e) { throw new Error(businessError(e)); }
       },
