@@ -12,6 +12,11 @@ export const Config = z.object({
   role: z.string().default('sales'),
 })
 
+const checkEvidence = (evidence) => {
+  if (!Array.isArray(evidence) || evidence.length === 0) return { status: 'rejected', note: '缺少数据依据,无法提交候选。请补充依据(如引用订单或客户)后重新提交。' };
+  return null;
+};
+
 const genericOutput = (render) => ({ schema: { type: 'object', additionalProperties: true }, render: (args, value) => [{ type: 'text', text: render(args, value) }] });
 
 export function apply(ctx, config) {
