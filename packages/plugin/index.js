@@ -2,7 +2,7 @@ import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
 import { handleQuery, handleListCandidates, applyApproval } from './src/tool-handlers.js'
-import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatScenarioLoad, businessError } from './src/business-format.js'
+import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatScenarioLoad, formatEvidence, resolveEvidence, businessError } from './src/business-format.js'
 import { validateDefinitionEntries } from './src/scenario-loader.js'
 import { fileURLToPath } from 'node:url'
 
@@ -47,7 +47,7 @@ export function apply(ctx, config) {
       parameters: {
         action: { type: 'string', required: true, description: '已生效的本体动作名。' },
         params: { type: 'object', additionalProperties: true, required: true, description: '动作参数。' },
-        evidence: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '数据依据列表,每项 { ref, note? };至少一项。' },
+        evidence: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '数据依据列表,每项 { ref, note? };ref 建议「对象类型:实例号」(如 customer:C-1),展示为业务名称;至少一项。' },
         reasoning: { type: 'string', required: true, description: '推理理由。' },
       },
       output: genericOutput((args, value) => formatSubmit(value, args.params)),
@@ -58,7 +58,9 @@ export function apply(ctx, config) {
           const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
           const agent = exec.agent ?? currentAgent;
           if (!agent) return { candidate_id: id, outcome: 'unavailable', status: 'pending' };
-          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_submit_candidate', reason: `候选:动作「${args.action}」,理由:${args.reasoning ?? ''},依据 ${(args.evidence ?? []).length} 条。请批准或拒绝。` });
+          const evMap = await resolveEvidence(args.evidence ?? [], svc, role);
+          const evText = formatEvidence(args.evidence ?? [], (t, id) => evMap.get(`${t}:${id}`) ?? null);
+          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_submit_candidate', reason: `候选:动作「${args.action}」,理由:${args.reasoning ?? ''}${evText ? `,依据:${evText}` : ''}。请批准或拒绝。` });
           const approved = await applyApproval(svc, id, role, outcome);
           if (approved.status === 'approved') { const executed = await svc.executeCandidate(id); return { ...approved, execution: executed.status, changes: executed.changes }; }
           return approved;
@@ -107,12 +109,13 @@ export function apply(ctx, config) {
       description: '查询审计记录(只读,业务化表述):提案、决策、执行三层,可过滤对象类型与操作人。',
       parameters: {
         object_type: { type: 'string', description: '对象类型名,可选。' },
+        object_id: { type: 'string', description: '对象实例编号,可选;可按受影响对象查完整历史。' },
         actor: { type: 'string', description: '操作人,可选。' },
         from: { type: 'string', description: '起始时间(ISO),可选。' },
         to: { type: 'string', description: '结束时间(ISO),可选。' },
       },
       output: genericOutput((args, value) => formatAudit(value?.records ?? [])),
-      execute: async (args) => { try { return { records: await svc.auditQuery({ objectType: args.object_type, actor: args.actor, from: args.from, to: args.to }) }; } catch (e) { throw new Error(businessError(e)); } },
+      execute: async (args) => { try { return { records: await svc.auditQuery({ objectType: args.object_type, objectId: args.object_id, actor: args.actor, from: args.from, to: args.to }) }; } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_load_scenario',
