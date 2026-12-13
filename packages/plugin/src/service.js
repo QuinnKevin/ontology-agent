@@ -1,7 +1,7 @@
 import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, importCsv, reviewProposal, nextDocId as coreNextDocId } from '@agent-platform/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC, validateDefinitionEntries, buildDefinitionFromEntries, readDomainGuide } from './scenario-loader.js';
+import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC, validateDefinitionEntries, buildDefinitionFromEntries, readDomainGuide, findObjectByColumns, parseHeader } from './scenario-loader.js';
 
 /** 对象类型 → 单据编号前缀(演示口径)。未列出的对象用 R 前缀。 */
 const ID_PREFIXES = { customer: 'C', contact: 'CT', product: 'P', inquiry: 'X', quotation: 'Q', 'quotation-line': 'QL', order: 'SO', 'order-line': 'OL', supplier: 'S', 'purchase-order': 'PO', shipment: 'SH', 'packing-list': 'PL', invoice: 'INV', payment: 'PY', reconciliation: 'RC', expense: 'EX', document: 'DOC' };
@@ -151,7 +151,10 @@ export class OntologyService {
     const def = defOverride ?? this.ontology;
     const errors = [];
     for (const specEntry of spec) {
-      if (!def?.objects.some(o => o.name === specEntry.objectType)) errors.push({ file: specEntry.file, reason: `对象未定义:${specEntry.objectType}(请先批准本体定义)` });
+      let csv = '';
+      try { csv = await readFile(join(sourceDir, 'data', specEntry.file), 'utf8'); } catch { errors.push({ file: specEntry.file, reason: '文件缺失' }); continue; }
+      const obj = (def?.objects ?? []).find(o => o.name === specEntry.objectType) ?? findObjectByColumns(def, parseHeader(csv), specEntry.idColumn);
+      if (!obj) errors.push({ file: specEntry.file, reason: '未找到与列结构匹配的对象(请先批准本体定义)' });
     }
     if (errors.length > 0) return { outcome: 'failed', imports: [], errors };
     const r = await importSource(sourceDir, this.storage, def, spec);

@@ -43,7 +43,7 @@ test('importScenario refuses when ontology lacks objects and leaves data untouch
     await svc.saveOntology({ objects: [], links: [], actions: [] } as any);
     const r = await svc.importScenario(dir);
     assert.equal(r.outcome, 'failed');
-    assert.ok(r.errors.some((e: any) => e.reason.includes('customer')));
+    assert.ok(r.errors.length > 0 && r.errors.every((e: any) => e.reason.includes('未找到与列结构匹配的对象') || e.reason.includes('文件缺失')));
     const rows = await svc.query('customer', {}, 'sales');
     assert.equal(rows.length, 0);
   } finally { await rm(dir, { recursive: true, force: true }); await rm(dataDir, { recursive: true, force: true }); }

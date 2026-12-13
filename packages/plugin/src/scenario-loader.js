@@ -79,7 +79,7 @@ export function buildDefinitionFromEntries(entries) {
   };
 }
 
-const parseHeader = (csv) => {
+export const parseHeader = (csv) => {
   const i = csv.indexOf('\n');
   const h = (i < 0 ? csv : csv.slice(0, i)).replace(/^\uFEFF/, '');
   return h.split(',').map(s => s.trim());
@@ -172,17 +172,29 @@ export async function readDomainGuide(sourceDir) {
   try { return await readFile(join(sourceDir, 'domain-guide.md'), 'utf8'); } catch { return ''; }
 }
 
-/** 按 demo-data 表结构导入数据(idColumn 为主键列)。 */
+/** 按表头列结构匹配对象(名称无关):精确同名优先,否则找列结构覆盖的对象。 */
+export const findObjectByColumns = (def, header, idColumn) => {
+  const cols = header.filter(h => h && h !== idColumn);
+  return (def?.objects ?? []).find(o => {
+    const names = new Set((o.properties ?? []).map(p => p.name));
+    return cols.every(c => names.has(c));
+  }) ?? null;
+};
+
+/** 按 demo-data 表结构导入数据(idColumn 为主键列;对象按列结构匹配)。 */
 export async function importSource(sourceDir, storage, def, spec = DEMO_SPEC) {
   const errors = [];
   const imports = [];
   for (const specEntry of spec) {
     let csv = '';
     try { csv = await readFile(join(sourceDir, 'data', specEntry.file), 'utf8'); } catch { errors.push({ file: specEntry.file, reason: '文件缺失' }); continue; }
+    const header = parseHeader(csv);
+    const obj = (def?.objects ?? []).find(o => o.name === specEntry.objectType) ?? findObjectByColumns(def, header, specEntry.idColumn);
+    if (!obj) { errors.push({ file: specEntry.file, reason: '未找到与列结构匹配的对象(请先批准本体定义)' }); continue; }
     const mapping = {};
-    for (const h of parseHeader(csv)) if (h && h !== specEntry.idColumn) mapping[h] = h;
-    const result = await importCsv(csv, mapping, storage, specEntry.objectType, def, specEntry.idColumn);
-    imports.push({ objectType: specEntry.objectType, result });
+    for (const h of header) if (h && h !== specEntry.idColumn) mapping[h] = h;
+    const result = await importCsv(csv, mapping, storage, obj.name, def, specEntry.idColumn);
+    imports.push({ objectType: obj.name, result });
     for (const e of result.errors) errors.push({ file: specEntry.file, line: e.line, reason: e.reason });
   }
   return { imports, errors };

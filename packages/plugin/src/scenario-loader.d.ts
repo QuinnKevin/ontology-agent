@@ -4,6 +4,7 @@ export const SCENARIO_SPEC: ScenarioSpecEntry[];
 export const DEMO_SPEC: ScenarioSpecEntry[];
 export function previewSource(sourceDir: string): Promise<{ table: string; file: string; columns: { name: string; type: string }[]; sample: string[] }[]>;
 export function readDomainGuide(sourceDir: string): Promise<string>;
+export function findObjectByColumns(def: unknown, header: string[], idColumn?: string): { name: string } | null;
 export function importSource(sourceDir: string, storage: unknown, def: unknown, spec?: { file: string; objectType: string; idColumn?: string }[]): Promise<{ imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[] }>;
 export function validateDefinitionEntries(entries: unknown[]): string[];
 export function buildDefinitionFromEntries(entries: unknown[]): OntologyDef;
