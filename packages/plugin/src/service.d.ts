@@ -7,6 +7,8 @@ export class OntologyService {
   readonly dataDir: string;
   currentRole: string;
   switchRole(role: string): void;
+  switchMode(mode: 'business' | 'admin'): void;
+  mode: 'business' | 'admin';
   loadOntology(): Promise<OntologyDef | null>;
   saveOntology(def: OntologyDef): Promise<void>;
   importCsv(csvText: string, mapping: Record<string, string>, targetType: string, def?: OntologyDef): Promise<{ imported: number; skipped: { line: number; reason: string }[]; errors: { line: number; reason: string }[] }>;

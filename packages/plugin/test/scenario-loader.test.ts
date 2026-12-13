@@ -143,6 +143,7 @@ test('resetAll wipes instances, ontology, candidates and definitions', async () 
     await svc.saveOntology(def);
     await svc.importCsv('id,amount\nSO-1,1200.00\n', { amount: 'amount' }, 'order', def);
     await svc.propose({ action: 'create-order', params: { amount: '9.00' }, evidence: [{ ref: 'x' }], reasoning: 't' });
+    svc.switchMode('admin');
     await svc.proposeDefinitions([{ id: 'o-x', kind: 'object', content: { name: 'x', properties: [] }, evidence: [{ ref: 'x' }] }] as any);
     await svc.resetAll();
     assert.deepEqual(await svc.query('order', {}, 'sales'), []);

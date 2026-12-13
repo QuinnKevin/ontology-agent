@@ -109,6 +109,13 @@ export function apply(ctx, config) {
       execute: async () => { try { return { ontology: await svc.loadOntology(), pending_definitions: await svc.listDefinitionProposals() }; } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({
+      name: 'ontology_switch_mode',
+      description: '切换会话模式:business=业务使用(只能用已生效动作提交候选,禁止改本体);admin=本体管理(可提交/修改本体定义候选)。默认 business。',
+      parameters: { mode: { type: 'string', required: true, description: 'business 或 admin。' } },
+      output: genericOutput((args, value) => value?.text),
+      execute: async (args) => { try { svc.switchMode(args.mode); return { text: `当前模式已切换为:${args.mode === 'admin' ? '本体管理(可提交与修改本体定义)' : '业务使用(仅使用已生效动作,不修改本体)'}。` }; } catch (e) { throw new Error(businessError(e)); } },
+    })),
+    ctx.tools.register(defineTool({
       name: 'ontology_query_audit',
       description: '查询审计记录(只读,业务化表述):提案、决策、执行三层,可过滤对象类型与操作人。',
       parameters: {
@@ -140,6 +147,7 @@ export function apply(ctx, config) {
       execute: async (args, exec) => {
         try {
           const mode = args.mode ?? 'load';
+          if (mode !== 'preview' && svc.mode !== 'admin') return { mode, outcome: 'business-mode', errors: [], ids: [], imports: [], errorText: '当前是业务模式:载入/清空/重置演示场景属于本体管理操作,需先让用户说「切换到本体管理模式」。预览不受限制。' };
           if (mode === 'reset') { await svc.resetAll(); return { mode: 'reset', reset_done: true, imports: [], errors: [], ids: [] }; }
           if (mode === 'preview') { const pv = await svc.previewScenario(scenarioDir + '/demo-data'); return { mode: 'preview', tables: pv.tables, domainNote: pv.domainNote }; }
           if (mode === 'import') {

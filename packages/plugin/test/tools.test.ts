@@ -44,6 +44,7 @@ test('handleSubmitCandidate proposes without executing', async () => {
 
 test('handleProposeDefinition rejects entries without evidence', async () => {
   const { dir, svc } = await seed();
+  svc.switchMode('admin');
   try {
     await assert.rejects(() => handleProposeDefinition({ entries: [{ id: 'o1', kind: 'object', content: { name: 'order', properties: [] } }] }, svc));
     const ok = await handleProposeDefinition({ entries: [{ id: 'o1', kind: 'object', content: { name: 'order', properties: [] }, evidence: 'orders.csv' }] }, svc);

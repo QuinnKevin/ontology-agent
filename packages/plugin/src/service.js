@@ -20,12 +20,17 @@ export class OntologyService {
     this.ontology = null;
     this.definitionProposals = [];
     this.currentRole = opts.initialRole ?? 'sales';
+    this.mode = 'business';
     this.readyP = this.init();
   }
   switchRole(role) {
     const known = (this.opts.roles ?? []).some(r => r.name === role);
     if (!known) throw new Error(`角色不存在: ${role}`);
     this.currentRole = role;
+  }
+  switchMode(mode) {
+    if (mode !== 'business' && mode !== 'admin') throw new Error('模式只能是 business(业务)或 admin(本体管理)');
+    this.mode = mode;
   }
   async init() {
     this.storage = await openStorage(this.dataDir);
@@ -122,13 +127,14 @@ export class OntologyService {
   async runFunctions(def, params) {
     const changes = [];
     params = applyCalcAndDefaults(def, params);
+    const resolveProps = (props) => Object.fromEntries(Object.entries(props ?? {}).map(([k, v]) => [k, (v !== null && typeof v === 'object' && !Array.isArray(v) && 'param' in v) ? params[String(v.param)] : v]));
     const fns = (def.functions ?? []).map(f => typeof f === 'string' ? { fn: f } : { fn: f.fn, objectType: f.objectType, idParam: f.idParam, props: f.props, field: f.field, from: f.from, to: f.to });
     for (const f of fns) {
       if (f.fn === 'fill-default' || f.fn === 'calculate') continue;
       if (f.fn === 'create-instance') {
         const objectType = f.objectType ?? def.objectType;
         const id = params.id ?? await this.nextDocId(objectType);
-        const props = { ...(f.props ?? {}), ...params }; delete props.id;
+        const props = { ...resolveProps(f.props), ...params }; delete props.id;
         await this.storage.appendInstance(objectType, id, props);
         changes.push({ fn: 'create-instance', objectType, id });
       } else if (f.fn === 'state-transition') {
@@ -142,7 +148,7 @@ export class OntologyService {
         const objectType = f.objectType ?? def.objectType;
         const id = String(params[f.idParam ?? 'id'] ?? '');
         if (!id) throw new Error(`update-instance 缺少目标编号(参数 ${f.idParam ?? 'id'})`);
-        const props = f.props ? { ...f.props } : Object.fromEntries(Object.entries(params).filter(([k]) => k !== 'id' && k !== (f.idParam ?? 'id')));
+        const props = f.props ? resolveProps(f.props) : Object.fromEntries(Object.entries(params).filter(([k]) => k !== 'id' && k !== (f.idParam ?? 'id')));
         await this.storage.updateInstance(objectType, id, props);
         changes.push({ fn: 'update-instance', objectType, id, props });
       } else {
@@ -190,7 +196,7 @@ export class OntologyService {
     const loaded = await this.importScenario(join(scenarioDir, 'demo-data'), DEMO_SPEC, buildDefinitionFromEntries(entries));
     const { imports, errors } = loaded;
     if (loaded.outcome === 'failed') { await this.resetAll(); return { outcome: 'failed', cleared: true, entries: [], imports, errors, ids: [] }; }
-    const ids = await this.proposeDefinitions(entries);
+    const ids = await this.proposeDefinitionsUnchecked(entries);
     return { outcome: 'loaded', cleared: true, entries, imports, errors, ids };
   }
   async previewScenario(sourceDir) { await this.ready(); const tables = await previewSource(sourceDir); const domainNote = await readDomainGuide(sourceDir); return { tables, domainNote }; }
@@ -213,6 +219,12 @@ export class OntologyService {
     await this.ready();
     const def = this.ontology?.actions.find(a => a.name === input.action);
     if (!def) throw new Error(`no such action: ${input.action}`);
+    const existing = (await this.queue.list()).filter(c => c.action === input.action && (c.status === 'pending' || c.status === 'approved'));
+    for (const c of existing) {
+      const a = JSON.stringify(c.params ?? {});
+      const b = JSON.stringify(input.params ?? {});
+      if (a === b) throw new Error('已有内容相同的候选操作待批准,请勿重复提交;如需修改请先驳回原候选。');
+    }
     const id = await this.queue.propose({ ...input, level: def.level });
     await this.audit.appendProposal({ objectType: def.objectType, objectId: id, actor: 'agent', at: new Date().toISOString(), detail: { action: input.action, params: input.params, reasoning: input.reasoning, evidence: input.evidence, affected: affectedOf(def, input.params) } });
     return id;
@@ -234,6 +246,10 @@ export class OntologyService {
   async auditQuery(filter) { await this.ready(); return this.audit.query(filter); }
   async proposeDefinitions(entries) {
     await this.ready();
+    if (this.mode !== 'admin') throw new Error('当前是业务模式:本体定义的管理(生成/修改/删除)需先切换到本体管理模式,让用户说「切换到本体管理模式」后再操作。');
+    return this.proposeDefinitionsUnchecked(entries);
+  }
+  async proposeDefinitionsUnchecked(entries) {
     for (const e of entries) { if (!e.evidence) throw new Error(`definition entry ${e.id} requires evidence`); }
     const byId = new Map(entries.map(e => [e.id, { ...e, status: 'pending' }]));
     this.definitionProposals = [...this.definitionProposals.filter(p => !byId.has(p.id)), ...byId.values()];

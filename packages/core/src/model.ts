@@ -77,6 +77,15 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
       if (typeof pc !== 'object' || pc === null || !seen.has(pc.objectType) || typeof pc.idParam !== 'string' || !pc.idParam.trim() || typeof pc.field !== 'string' || !Array.isArray(pc.in) || pc.in.some(x => typeof x !== 'string')) errors.push(`invalid-precondition: ${a.name}: ${JSON.stringify(pc)}`);
     }
     if (a.approvalRoles !== undefined && (!Array.isArray(a.approvalRoles) || a.approvalRoles.some(x => typeof x !== 'string'))) errors.push(`approval-roles: ${a.name}: must be string array`);
+    for (const ch of a.checks) {
+      const c = ch as unknown as Record<string, unknown>;
+      if (typeof c !== 'object' || c === null || (c.kind !== 'equals' && c.kind !== 'in-range')) { errors.push(`invalid-check: ${a.name}: ${JSON.stringify(ch)}`); continue; }
+      if (c.kind === 'equals') {
+        if (!c.left || !c.right) errors.push(`invalid-check: ${a.name}: equals 需要 left 与 right`);
+      } else if (!c.field) {
+        errors.push(`invalid-check: ${a.name}: in-range 需要 field`);
+      }
+    }
   }
   return { errors };
 }
