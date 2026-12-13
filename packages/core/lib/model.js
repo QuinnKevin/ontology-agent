@@ -43,7 +43,7 @@ export function validateOntology(def) {
                 errors.push(`invalid-function: ${a.name}: ${JSON.stringify(f)}`);
                 continue;
             }
-            if (f.objectType !== undefined && !seen.has(f.objectType))
+            if ('objectType' in f && f.objectType !== undefined && !seen.has(f.objectType))
                 errors.push(`invalid-function: ${a.name}: target object ${f.objectType} missing`);
             if (f.fn === 'state-transition') {
                 if (typeof f.idParam !== 'string' || !f.idParam.trim())
@@ -54,6 +54,22 @@ export function validateOntology(def) {
                     errors.push(`invalid-function: ${a.name}: state-transition from must be string array`);
                 if (f.field !== undefined && typeof f.field !== 'string')
                     errors.push(`invalid-function: ${a.name}: state-transition field must be string`);
+                continue;
+            }
+            if (f.fn === 'calculate') {
+                if (typeof f.field !== 'string' || !f.field.trim())
+                    errors.push(`invalid-function: ${a.name}: calculate field must be string`);
+                if (f.op !== 'multiply' && f.op !== 'add')
+                    errors.push(`invalid-function: ${a.name}: calculate op must be multiply/add`);
+                if (typeof f.a?.param !== 'string' && (typeof f.a?.value !== 'string' && typeof f.a?.value !== 'number'))
+                    errors.push(`invalid-function: ${a.name}: calculate a must be param or value`);
+                if (typeof f.b?.param !== 'string' && (typeof f.b?.value !== 'string' && typeof f.b?.value !== 'number'))
+                    errors.push(`invalid-function: ${a.name}: calculate b must be param or value`);
+                continue;
+            }
+            if (f.fn === 'fill-default') {
+                if (typeof f.param !== 'string' || !f.param.trim())
+                    errors.push(`invalid-function: ${a.name}: fill-default param must be string`);
                 continue;
             }
             if (f.idParam !== undefined && typeof f.idParam !== 'string')

@@ -6,7 +6,7 @@ export type ConsequenceLevel = 'read' | 'internal-write' | 'external-effect';
 export interface FieldRef { source: 'param' | 'instance'; paramName?: string; type?: string; id?: string; idParam?: string; prop?: string; }
 export type CheckDef = { kind: 'equals'; left: FieldRef; right: FieldRef } | { kind: 'in-range'; field: FieldRef; min?: number; max?: number };
 export interface ParamDef { name: string; type: PropertyType; required: boolean; }
-export type ActionFunction = 'create-instance' | 'update-instance' | { fn: 'create-instance' | 'update-instance'; objectType?: string; idParam?: string; props?: Record<string, unknown> } | { fn: 'state-transition'; objectType?: string; idParam: string; field?: string; from?: string[]; to: string };
+export type ActionFunction = 'create-instance' | 'update-instance' | { fn: 'create-instance' | 'update-instance'; objectType?: string; idParam?: string; props?: Record<string, unknown> } | { fn: 'state-transition'; objectType?: string; idParam: string; field?: string; from?: string[]; to: string } | { fn: 'calculate'; field: string; op: 'multiply' | 'add'; a: { param?: string; value?: string | number }; b: { param?: string; value?: string | number } } | { fn: 'fill-default'; param: string; value: unknown };
 export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: ActionFunction[]; affected?: { objectType: string; idParam: string }[]; preconditions?: { objectType: string; idParam: string; field: string; in: string[] }[]; }
 export interface OntologyDef { objects: ObjectTypeDef[]; links: LinkDef[]; actions: ActionDef[]; }
 
@@ -44,12 +44,23 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
         continue;
       }
       if (typeof f !== 'object' || f === null || typeof f.fn !== 'string' || !VALID_FUNCTIONS.includes(f.fn)) { errors.push(`invalid-function: ${a.name}: ${JSON.stringify(f)}`); continue; }
-      if (f.objectType !== undefined && !seen.has(f.objectType)) errors.push(`invalid-function: ${a.name}: target object ${f.objectType} missing`);
+      if ('objectType' in f && f.objectType !== undefined && !seen.has(f.objectType)) errors.push(`invalid-function: ${a.name}: target object ${f.objectType} missing`);
       if (f.fn === 'state-transition') {
         if (typeof f.idParam !== 'string' || !f.idParam.trim()) errors.push(`invalid-function: ${a.name}: state-transition idParam must be string`);
         if (typeof f.to !== 'string' || !f.to.trim()) errors.push(`invalid-function: ${a.name}: state-transition to must be string`);
         if (f.from !== undefined && (!Array.isArray(f.from) || f.from.some(x => typeof x !== 'string'))) errors.push(`invalid-function: ${a.name}: state-transition from must be string array`);
         if (f.field !== undefined && typeof f.field !== 'string') errors.push(`invalid-function: ${a.name}: state-transition field must be string`);
+        continue;
+      }
+      if (f.fn === 'calculate') {
+        if (typeof f.field !== 'string' || !f.field.trim()) errors.push(`invalid-function: ${a.name}: calculate field must be string`);
+        if (f.op !== 'multiply' && f.op !== 'add') errors.push(`invalid-function: ${a.name}: calculate op must be multiply/add`);
+        if (typeof f.a?.param !== 'string' && (typeof f.a?.value !== 'string' && typeof f.a?.value !== 'number')) errors.push(`invalid-function: ${a.name}: calculate a must be param or value`);
+        if (typeof f.b?.param !== 'string' && (typeof f.b?.value !== 'string' && typeof f.b?.value !== 'number')) errors.push(`invalid-function: ${a.name}: calculate b must be param or value`);
+        continue;
+      }
+      if (f.fn === 'fill-default') {
+        if (typeof f.param !== 'string' || !f.param.trim()) errors.push(`invalid-function: ${a.name}: fill-default param must be string`);
         continue;
       }
       if (f.idParam !== undefined && typeof f.idParam !== 'string') errors.push(`invalid-function: ${a.name}: idParam must be string`);

@@ -51,6 +51,22 @@ export type ActionFunction = 'create-instance' | 'update-instance' | {
     field?: string;
     from?: string[];
     to: string;
+} | {
+    fn: 'calculate';
+    field: string;
+    op: 'multiply' | 'add';
+    a: {
+        param?: string;
+        value?: string | number;
+    };
+    b: {
+        param?: string;
+        value?: string | number;
+    };
+} | {
+    fn: 'fill-default';
+    param: string;
+    value: unknown;
 };
 export interface ActionDef {
     name: string;

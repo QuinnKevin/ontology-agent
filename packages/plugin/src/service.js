@@ -1,4 +1,4 @@
-import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, runGuards, importCsv, reviewProposal, nextDocId as coreNextDocId } from '@agent-platform/core';
+import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, runGuards, importCsv, reviewProposal, nextDocId as coreNextDocId, applyCalcAndDefaults } from '@agent-platform/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC, validateDefinitionEntries, buildDefinitionFromEntries, readDomainGuide, matchObject, parseHeader } from './scenario-loader.js';
@@ -96,8 +96,10 @@ export class OntologyService {
   }
   async runFunctions(def, params) {
     const changes = [];
+    params = applyCalcAndDefaults(def, params);
     const fns = (def.functions ?? []).map(f => typeof f === 'string' ? { fn: f } : { fn: f.fn, objectType: f.objectType, idParam: f.idParam, props: f.props, field: f.field, from: f.from, to: f.to });
     for (const f of fns) {
+      if (f.fn === 'fill-default' || f.fn === 'calculate') continue;
       if (f.fn === 'create-instance') {
         const objectType = f.objectType ?? def.objectType;
         const id = params.id ?? await this.nextDocId(objectType);
