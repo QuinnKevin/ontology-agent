@@ -93,6 +93,13 @@
                     * Please run long lived commands in the background, e.g. 'Start-Job' or start a server with Start-Process.
 ```
 
+## 7. 客户端页面架构（计划 5 Task 0 查证,2026-12-13,来源 deepseek-ai/deepseek-harness 仓库 packages/client/ui-plugin-manager）
+
+- 客户端 UI 为 **React**(TSX + CSS Modules);页面经 `ctx.slots` 注册:主视图注册进 ui-layout 的 main 键控槽(MainPanelId),侧边栏入口注册进 ui-sidebar 的 sidebar.panellist。
+- 插件宿主 ↔ 客户端数据桥 = **TypertRemoteService**(宿主侧实现服务,客户端经 ctx.remote / remoteAccess 消费);客户端包形如 packages/client/ui-xxx,exports 的 "./client" 指向 lib/client.js,构建用 tsdown。
+- 本仓库现状为纯 JS 无构建链:自建客户端页面需引入客户端包 + 构建链(tsdown);快速演示路径 = DSH 个性化页面直读平台数据目录下的 ontology.json(只读、零构建、不进开源仓库)。
+- 结论:本体查看页面两条路——A 个性化页面(立即可用,用户环境专属);B 客户端包产品化(开源交付物,需构建链)。
+
 ## 6. 工具参数 schema 约束（计划 3 走查实测,2026-12-13）
 
 - 工具参数 required 只允许 true 或省略;**required: false 会导致整个插件行激活失败**,diagnostic: `unsupported JSON schema: parameters.<name>.required must be true when present`。可选参数直接省略 required 字段。
