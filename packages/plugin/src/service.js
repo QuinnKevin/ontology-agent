@@ -1,7 +1,7 @@
 import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, importCsv, reviewProposal, nextDocId as coreNextDocId } from '@agent-platform/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC, validateDefinitionEntries, buildDefinitionFromEntries, readDomainGuide, findObjectByColumns, parseHeader } from './scenario-loader.js';
+import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC, validateDefinitionEntries, buildDefinitionFromEntries, readDomainGuide, matchObject, parseHeader } from './scenario-loader.js';
 
 /** 对象类型 → 单据编号前缀(演示口径)。未列出的对象用 R 前缀。 */
 const ID_PREFIXES = { customer: 'C', contact: 'CT', product: 'P', inquiry: 'X', quotation: 'Q', 'quotation-line': 'QL', order: 'SO', 'order-line': 'OL', supplier: 'S', 'purchase-order': 'PO', shipment: 'SH', 'packing-list': 'PL', invoice: 'INV', payment: 'PY', reconciliation: 'RC', expense: 'EX', document: 'DOC' };
@@ -153,7 +153,7 @@ export class OntologyService {
     for (const specEntry of spec) {
       let csv = '';
       try { csv = await readFile(join(sourceDir, 'data', specEntry.file), 'utf8'); } catch { errors.push({ file: specEntry.file, reason: '文件缺失' }); continue; }
-      const obj = (def?.objects ?? []).find(o => o.name === specEntry.objectType) ?? findObjectByColumns(def, parseHeader(csv), specEntry.idColumn);
+      const obj = matchObject(def, parseHeader(csv), specEntry.idColumn, specEntry.objectType);
       if (!obj) errors.push({ file: specEntry.file, reason: `未找到与列结构匹配的对象:该表列为 ${parseHeader(csv).filter(h => h && h !== specEntry.idColumn).join('、')};请核对对象属性名与源表列名逐字一致` });
     }
     if (errors.length > 0) return { outcome: 'failed', imports: [], errors };
