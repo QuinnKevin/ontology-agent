@@ -81,15 +81,20 @@ export async function importCsv(csvText, mapping, storage, targetType, def, idCo
                 typeError = `prop ${prop} is required`;
                 break;
             }
-            if (t === 'money' && !/^-?\d+\.\d{2}$/.test(v)) {
-                typeError = `prop ${prop} expects money format (e.g. 100.00)`;
-                break;
+            let normalized = v;
+            if (t === 'money') {
+                if (!/^-?\d+(\.\d{1,2})?$/.test(v)) {
+                    typeError = `prop ${prop} expects money format (e.g. 100.00)`;
+                    break;
+                }
+                const [i, f = ''] = v.replace('-', '').split('.');
+                normalized = (v.startsWith('-') ? '-' : '') + i + '.' + (f + '00').slice(0, 2);
             }
-            if (t === 'number' && !/^-?\d+(\.\d+)?$/.test(v)) {
+            else if (t === 'number' && !/^-?\d+(\.\d+)?$/.test(v)) {
                 typeError = `prop ${prop} expects number`;
                 break;
             }
-            props[prop] = v;
+            props[prop] = normalized;
         }
         if (typeError) {
             result.errors.push({ line, reason: typeError });

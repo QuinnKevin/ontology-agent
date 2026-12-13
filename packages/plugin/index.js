@@ -91,6 +91,16 @@ export function apply(ctx, config) {
           } catch (e) { return Response.json({ ok: false, error: businessError(e) }); }
         },
       }), 'agent-platform: review candidate route');
+      scope.effect(() => scope.connection.fetch.register({
+        path: '/api/agent-platform/review-definitions', methods: ['POST'], requestBody: 'buffered',
+        fetch: async (request) => {
+          const body = await request.json();
+          try {
+            const r = await svc.reviewDefinitions((body.decisions ?? []).map((d) => ({ id: d.id, decision: d.decision, reason: d.reason })), svc.currentRole);
+            return Response.json({ ok: true, errors: r.errors, applied: r.changes.length });
+          } catch (e) { return Response.json({ ok: false, error: businessError(e) }); }
+        },
+      }), 'agent-platform: review definitions route');
     }),
     ctx.tools.register(defineTool({
       name: 'ontology_list_candidates',
@@ -101,7 +111,7 @@ export function apply(ctx, config) {
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_propose_definition',
-      description: '批量提交本体定义候选(仅本体管理模式可用)。条目字段规范必须严格遵守,平台只识别以下字段,多余字段会被拒绝:【对象】object 条目 content = { name, displayName?, visibleRoles?, properties: [...] },properties 每项只允许 { name, type, required, refType?, sourceColumn?, displayName?, allowedValues? },type 只允许 text|number|money|date|reference;值域用 allowedValues(字符串数组),不要用 enum;可见性用 visibleRoles(角色名数组);来源列映射用 sourceColumn(源表原始列名)。【属性】property 条目 content = { object, property: { name, type, required, refType?, sourceColumn?, displayName?, allowedValues? } }。【关系】link 条目 content = { name, from, to, cardinality },cardinality 只允许 1:1|1:N|N:M。【动作】action 条目 content = { name, objectType, params: [], checks: [], level, functions: [], affected?, preconditions?, approvalRoles? },level 只允许 read|internal-write|external-effect;approvalRoles 是建议可批准角色名数组;checks 每条必须是 { kind: "equals", left: {...}, right: {...} } 或 { kind: "in-range", field: {...}, min?, max? },引用写法 { source: "param", paramName } 或 { source: "instance", id, prop } 或 { source: "instance", idParam, prop };functions 可用:字符串 "create-instance"(创建动作所属对象,编号自动生成,候选参数并入实例);"update-instance"(更新动作所属对象);或对象条目 { fn: "update-instance", objectType?, idParam, props? } 更新指定对象(idParam 为取编号的候选参数名,props 值为标量或 { param: "候选参数名" } 引用候选参数);状态闸门用 { fn: "state-transition", idParam, field?, from: [允许的当前状态], to } (引擎执行前校验当前状态在 from 内);引擎计算用 { fn: "calculate", field, op: "multiply"|"add", a: { param }|{ value }, b: { param }|{ value } }(引擎计算并覆盖候选参数);填默认值用 { fn: "fill-default", param, value };条件分支 { fn: "condition-branch" } 暂不实现不要使用。affected 声明跨对象影响 [{ objectType, idParam }];preconditions 声明前置条件 [{ objectType, idParam, field, in: [允许值] }]。每条必附 evidence。提交后系统向用户发起批准/拒绝询问;确认后生效。',
+      description: '批量提交本体定义候选(仅本体管理模式可用)。条目字段规范必须严格遵守,平台只识别以下字段,多余字段会被拒绝:【对象】object 条目 content = { name, displayName?, visibleRoles?, properties: [...] },properties 每项只允许 { name, type, required, refType?, sourceColumn?, displayName?, allowedValues? },type 只允许 text|number|money|date|reference;值域用 allowedValues(字符串数组),不要用 enum;可见性用 visibleRoles(角色名数组);来源列映射用 sourceColumn(源表原始列名)。【属性】property 条目 content = { object, property: { name, type, required, refType?, sourceColumn?, displayName?, allowedValues? } }。【关系】link 条目 content = { name, from, to, cardinality },cardinality 只允许 1:1|1:N|N:M。【动作】action 条目 content = { name, objectType, params: [], checks: [], level, functions: [], affected?, preconditions?, approvalRoles? },level 只允许 read|internal-write|external-effect;approvalRoles 是建议可批准角色名数组;checks 每条必须是 { kind: "equals", left: {...}, right: {...} } 或 { kind: "in-range", field: {...}, min?, max? },引用写法 { source: "param", paramName } 或 { source: "instance", id, prop } 或 { source: "instance", idParam, prop };functions 可用:字符串 "create-instance"(创建动作所属对象,编号自动生成,候选参数并入实例);"update-instance"(更新动作所属对象);或对象条目 { fn: "update-instance", objectType?, idParam, props? } 更新指定对象(idParam 为取编号的候选参数名,props 值为标量或 { param: "候选参数名" } 引用候选参数);状态闸门用 { fn: "state-transition", idParam, field?, from: [允许的当前状态], to } (引擎执行前校验当前状态在 from 内);引擎计算用 { fn: "calculate", field, op: "multiply"|"add", a: { param }|{ value }, b: { param }|{ value } }(引擎计算并覆盖候选参数);填默认值用 { fn: "fill-default", param, value };条件分支 { fn: "condition-branch" } 暂不实现不要使用。affected 声明跨对象影响 [{ objectType, idParam }];preconditions 声明前置条件 [{ objectType, idParam, field, in: [允许值] }]。每条必附 evidence。提交后进入待批队列,由用户在本体工作台批准或驳回后生效;聊天界面不审批定义。',
       parameters: {
         entries: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '候选条目数组,每项 { id, kind, content, evidence }。' },
       },
@@ -112,13 +122,8 @@ export function apply(ctx, config) {
           const entryErrors = validateDefinitionEntries(entries);
           if (entryErrors.length > 0) throw new Error(entryErrors.join(';'));
           const ids = await svc.proposeDefinitions(entries);
-          const agent = exec.agent ?? currentAgent;
-          if (!agent) return { proposed_ids: ids, outcome: 'unavailable' };
-          const summary = entries.map(e => e.kind === 'object' ? `新增对象「${e.content?.name}」` : e.kind === 'action' ? `新增动作「${e.content?.name}」(等级:${e.content?.level})` : e.kind === 'link' ? `新增关系「${e.content?.from}→${e.content?.to}」` : `属性条目 ${e.id}`).join(';');
-          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_propose_definition', reason: `本体定义候选 ${ids.length} 条:${summary}。请批准或拒绝。` });
-          if (outcome === 'allowed-once') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'accept' })), role()); return { proposed_ids: ids, outcome, errors: r.errors }; }
-          if (outcome === 'rejected') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role()); return { proposed_ids: ids, outcome, errors: r.errors }; }
-          return { proposed_ids: ids, outcome };
+          const summary = entries.map(e => e.kind === 'object' ? `对象「${e.content?.name}」` : e.kind === 'action' ? `动作「${e.content?.name}」` : e.kind === 'link' ? `关系「${e.content?.from}→${e.content?.to}」` : `属性条目 ${e.id}`).join(';');
+          return { proposed_ids: ids, outcome: 'pending', note: `已提交 ${ids.length} 条本体定义候选(${summary}),进入待批队列。批准与驳回请用户在本体工作台的待批定义中处理;聊天界面不审批定义。` };
         } catch (e) { throw new Error(businessError(e)); }
       },
     })),
@@ -131,12 +136,12 @@ export function apply(ctx, config) {
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_review_definitions',
-      description: '审核待批本体定义候选(仅本体管理模式可用):按条目编号逐条批准或驳回,批准后引擎校验并生效,校验不通过会整批拒绝并给出原因。审核决定权只属于用户,你只能代为提交用户明说的决定。',
+      description: '审核待批本体定义候选只允许用户在本体工作台页面进行;本工具仅供工作台接口使用,agent 不得调用:调用即返回拒绝提示。',
       parameters: {
-        decisions: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '决定数组,每项 { id: 条目编号, decision: accept|reject, reason?: 驳回原因 }。' },
+        decisions: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '决定数组(仅供工作台接口使用)。' },
       },
-      output: genericOutput((args, value) => formatDefinitionReview(value)),
-      execute: async (args) => { try { const r = await svc.reviewDefinitions((args.decisions ?? []).map(d => ({ id: d.id, decision: d.decision, reason: d.reason })), role()); return { reviewed: r.reviewed, errors: r.errors, changes: r.changes.length }; } catch (e) { throw new Error(businessError(e)); } },
+      output: genericOutput((args, value) => value?.text),
+      execute: async () => { return { text: '本体定义审核只能在「本体工作台」页面进行:请在左侧打开本体工作台,在待批定义中批准或驳回。聊天界面不审批定义。' }; },
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_read_definition',
@@ -206,12 +211,7 @@ export function apply(ctx, config) {
           }
           const r = await svc.loadScenario(scenarioDir);
           if (r.outcome === 'failed') return { mode: 'load', imports: r.imports, errors: r.errors, ids: [], outcome: 'failed', cleared: r.cleared };
-          const agent = exec.agent ?? currentAgent;
-          if (!agent) return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome: 'unavailable', cleared: r.cleared };
-          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_load_scenario', reason: `演示场景已载入,本体定义候选 ${r.ids.length} 条待批准。请批准或拒绝。` });
-          if (outcome === 'allowed-once') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'accept' })), role()); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome, cleared: r.cleared }; }
-          if (outcome === 'rejected') { const rev = await svc.reviewDefinitions(r.entries.map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role()); return { mode: 'load', imports: r.imports, errors: rev.errors, ids: r.ids, outcome, cleared: r.cleared }; }
-          return { mode: 'load', imports: r.imports, errors: [], ids: r.ids, outcome, cleared: r.cleared };
+          return { mode: 'load', imports: r.imports, errors: [], ids: [], outcome: 'allowed-once', cleared: r.cleared, note: '预置场景为出厂恢复,本体定义已直接生效,演示数据已导入;无需批准。' };
         } catch (e) { throw new Error(businessError(e)); }
       },
     })),

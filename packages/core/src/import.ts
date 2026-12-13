@@ -49,9 +49,13 @@ export async function importCsv(csvText: string, mapping: Record<string, string>
       const t = propTypes.get(prop);
       const propDef = obj?.properties.find(x => x.name === prop);
       if (propDef?.required && (v === '' || v === undefined)) { typeError = `prop ${prop} is required`; break; }
-      if (t === 'money' && !/^-?\d+\.\d{2}$/.test(v)) { typeError = `prop ${prop} expects money format (e.g. 100.00)`; break; }
-      if (t === 'number' && !/^-?\d+(\.\d+)?$/.test(v)) { typeError = `prop ${prop} expects number`; break; }
-      props[prop] = v;
+      let normalized = v;
+      if (t === 'money') {
+        if (!/^-?\d+(\.\d{1,2})?$/.test(v)) { typeError = `prop ${prop} expects money format (e.g. 100.00)`; break; }
+        const [i, f = ''] = v.replace('-', '').split('.');
+        normalized = (v.startsWith('-') ? '-' : '') + i + '.' + (f + '00').slice(0, 2);
+      } else if (t === 'number' && !/^-?\d+(\.\d+)?$/.test(v)) { typeError = `prop ${prop} expects number`; break; }
+      props[prop] = normalized;
     }
     if (typeError) { result.errors.push({ line, reason: typeError }); continue; }
     try {

@@ -90,7 +90,9 @@ test('service.loadScenario preset path imports demo-data and proposes v2 list', 
     const r = await svc.loadScenario(realDir);
     assert.equal(r.errors.length, 0);
     assert.equal(r.imports.length, 17);
-    assert.equal(r.ids.length, 58);
+    assert.equal(r.ids.length, 0, '预置包出厂恢复,不再走候选批准');
+    const onto = await svc.loadOntology();
+    assert.equal(onto?.objects.length, 24, '预置本体直接生效');
     const rows = await svc.query('customer', {}, 'sales');
     assert.ok(rows.length > 0);
     assert.deepEqual(await svc.query('old', {}, 'sales'), []);

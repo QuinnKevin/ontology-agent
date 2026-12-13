@@ -28,12 +28,11 @@ test('full journey: preset install, approval flow, state machine, audit aggregat
     const r = await svc.loadScenario(REAL_DIR);
     assert.equal(r.outcome, 'loaded', JSON.stringify(r.errors));
     assert.equal(r.imports.length, 17);
-    assert.equal(r.ids.length, 58);
-    // 2. 整批批准生效
-    const rev = await svc.reviewDefinitions(r.entries.map((e: any) => ({ id: e.id, decision: 'accept' })), 'sales');
-    assert.equal(rev.errors.length, 0, JSON.stringify(rev.errors));
-    assert.equal(rev.applied.objects.length, 24);
-    assert.equal(rev.applied.actions.length, 26);
+    assert.equal(r.ids.length, 0);
+    // 2. 预置本体出厂恢复已直接生效
+    const onto0 = await svc.loadOntology();
+    assert.equal(onto0?.objects.length, 24);
+    assert.equal(onto0?.actions.length, 26);
     // 3. 数据可查(业务字段)
     const customers = await svc.query('customer', {}, 'sales');
     assert.ok(customers.length > 0);

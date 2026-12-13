@@ -197,8 +197,8 @@ export class OntologyService {
     const loaded = await this.importScenario(join(scenarioDir, 'demo-data'), DEMO_SPEC, buildDefinitionFromEntries(entries));
     const { imports, errors } = loaded;
     if (loaded.outcome === 'failed') { await this.resetAll(); return { outcome: 'failed', cleared: true, entries: [], imports, errors, ids: [] }; }
-    const ids = await this.proposeDefinitionsUnchecked(entries);
-    return { outcome: 'loaded', cleared: true, entries, imports, errors, ids };
+    await this.saveOntology(buildDefinitionFromEntries(entries));
+    return { outcome: 'loaded', cleared: true, entries, imports, errors, ids: [] };
   }
   async previewScenario(sourceDir) { await this.ready(); const tables = await previewSource(sourceDir); const domainNote = await readDomainGuide(sourceDir); return { tables, domainNote }; }
   async importScenario(sourceDir, spec = DEMO_SPEC, defOverride) {
