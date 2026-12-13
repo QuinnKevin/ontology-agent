@@ -91,7 +91,7 @@ export function apply(ctx, config) {
           } catch (e) { return Response.json({ ok: false, error: businessError(e) }); }
         },
       }), 'agent-platform: review candidate route');
-    })
+    }),
     ctx.tools.register(defineTool({
       name: 'ontology_list_candidates',
       description: '列出候选操作及其状态(只读,业务化表述)。审核决定权只属于用户,不提供给你。',
