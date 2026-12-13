@@ -1,6 +1,6 @@
 /** 工具结果与错误的业务化表述(纯函数)。禁止向用户透出 JSON 结构与英文错误串。 */
 
-const LABELS = { amount: '金额', name: '名称', owner: '负责人', country: '国家', customer: '客户', order: '订单', invoice: '发票', payment: '收款', inquiry: '询盘', quotation: '报价', status: '状态' };
+const LABELS = { amount: '金额', name: '名称', owner: '负责人', country: '国家', customer: '客户', order: '订单', invoice: '发票', payment: '收款', inquiry: '询盘', quotation: '报价', status: '状态', contact: '联系人', product: '产品', supplier: '供应商', 'order-line': '订单行', 'purchase-order': '采购单', 'packing-list': '箱单', contact_email: '邮箱', email: '邮箱', sku: '货号', unit_price: '单价', currency: '币种', customer_id: '客户', product_id: '产品', order_id: '订单', supplier_id: '供应商', quotation_id: '报价单', quantity: '数量', incoterm: '贸易术语', valid_until: '有效期', received_at: '收到日期', gross_weight: '毛重' };
 const rowText = (r) => {
   const parts = Object.entries(r.props ?? {}).map(([k, v]) => `${LABELS[k] ?? k} ${v}`);
   return parts.length > 0 ? `(${r.id}:${parts.join(',')})` : r.id;
@@ -10,9 +10,9 @@ export function formatQuery(objectType, value) {
   if (value?.found === false) return `查询「${objectType}」:未找到该记录。`;
   if (value?.found === true && value.instance) return `查询「${objectType}」:找到记录 ${rowText(value.instance)}。`;
   const rows = value?.rows ?? [];
-  if (rows.length === 0) return `查询「${objectType}」:没有记录(可能尚未录入数据,或你的角色不可见)。`;
+  if (rows.length === 0) return `查询「${LABELS[objectType] ?? objectType}」:没有记录(可能尚未录入数据,或你的角色不可见)。`;
   const lines = rows.map((r, i) => `第 ${i + 1} 条 ${rowText(r)}`).join(';');
-  return `查询「${objectType}」:共 ${rows.length} 条记录。${lines}。`;
+  return `查询「${LABELS[objectType] ?? objectType}」:共 ${rows.length} 条记录。${lines}。`;
 }
 
 const statusText = (s) => ({ pending: '待批准', approved: '已批准', rejected: '已驳回', expired: '已过期(无人应答)', revoked: '已撤销', executing: '执行中', succeeded: '执行成功', failed: '执行失败', disposed: '已处置' })[s] ?? s;
@@ -26,8 +26,8 @@ export function formatCandidates(value) {
 
 const changeText = (changes, params) => (changes ?? []).map(ch => {
   if (ch.fn === 'create-instance') {
-    const paramsText = Object.entries(params ?? {}).map(([k, v]) => `${LABELS[k] ?? k} ${v}`).join(',');
-    return `创建了 ${ch.objectType} 实例 ${ch.id}${paramsText ? `(${paramsText})` : ''}`;
+    const paramsText = Object.entries(params ?? {}).filter(([k]) => k !== 'id').map(([k, v]) => `${LABELS[k] ?? k} ${v}`).join(',');
+    return `创建了 ${LABELS[ch.objectType] ?? ch.objectType} 实例 ${ch.id}${paramsText ? `(${paramsText})` : ''}`;
   }
   if (ch.fn === 'update-instance') {
     const propsText = Object.entries(ch.props ?? {}).map(([k, v]) => `${LABELS[k] ?? k} ${v}`).join(',');

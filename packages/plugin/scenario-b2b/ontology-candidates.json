@@ -552,6 +552,11 @@
           "name": "valid_until",
           "type": "date",
           "required": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
         }
       ],
       "checks": [

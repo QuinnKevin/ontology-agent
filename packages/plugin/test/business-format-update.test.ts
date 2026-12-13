@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { businessError, formatSubmit } from '../src/business-format.js';
+import { businessError, formatSubmit, formatQuery } from '../src/business-format.js';
 import { ValidationError } from '@agent-platform/core';
 
 test('businessError renders check differences in business terms', () => {
@@ -18,4 +18,19 @@ test('formatSubmit renders update-instance changes in business terms', () => {
   assert.ok(text.includes('订单 SO-1'));
   assert.ok(text.includes('已出运'));
   assert.ok(!text.includes('update-instance'));
+});
+
+test('formatQuery labels object types and common fields', () => {
+  const text = formatQuery('order', { count: 1, rows: [{ id: 'SO-1', props: { amount: '800.00', status: '已结算', unit_price: '8.00' } }] });
+  assert.ok(text.includes('查询「订单」'));
+  assert.ok(text.includes('金额 800.00'));
+  assert.ok(text.includes('单价 8.00'));
+  assert.ok(!text.includes('unit_price'));
+});
+
+test('formatSubmit create change drops id from params text', () => {
+  const changes = [{ fn: 'create-instance', objectType: 'quotation', id: 'Q-1' }];
+  const text = formatSubmit({ candidate_id: 'c1', outcome: 'allowed-once', status: 'approved', execution: 'succeeded', changes }, { id: 'Q-1', amount: '800.00' });
+  assert.ok(text.includes('金额 800.00'));
+  assert.ok(!text.includes('id Q-1'));
 });
