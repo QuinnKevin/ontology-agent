@@ -1,0 +1,4 @@
+id,name,customer_id,email
+CT-1,Alice Johnson,C-1,alice@acme.example
+CT-2,Tom Smith,C-1,tom@acme.example
+CT-3,Maria Weber,C-2,maria@beta.example
