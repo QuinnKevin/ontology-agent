@@ -24,10 +24,18 @@ export function formatCandidates(value) {
   return `候选操作共 ${value.count} 条。${lines}。审核请在批准提示中处理。`;
 }
 
-export function formatSubmit(value) {
+const changeText = (changes, params) => (changes ?? []).map(ch => {
+  if (ch.fn === 'create-instance') {
+    const paramsText = Object.entries(params ?? {}).map(([k, v]) => `${LABELS[k] ?? k} ${v}`).join(',');
+    return `创建了 ${ch.objectType} 实例 ${ch.id}${paramsText ? `(${paramsText})` : ''}`;
+  }
+  return `${ch.fn} ${ch.objectType} ${ch.id}`;
+}).join(';');
+
+export function formatSubmit(value, params) {
   const outcomeText = { 'allowed-once': '已批准', rejected: '已驳回', unavailable: '无人应答,候选保留待确认', cancelled: '已取消' }[value?.outcome] ?? value?.outcome;
-  const exec = value?.execution ? `,执行${value.execution === 'succeeded' ? '成功' : value.execution}` : '';
-  return `候选已提交(${outcomeText})${exec}。`;
+  const exec = value?.execution === 'succeeded' ? `执行成功:${changeText(value?.changes, params)}` : value?.execution === 'failed' ? '执行失败,已转入人工处理' : '';
+  return `候选已提交(${outcomeText})${exec ? ', ' + exec : ''}。`;
 }
 
 export function formatDefinitions(value) {
@@ -46,25 +54,43 @@ export function formatDefinitionSubmit(value) {
   return `已提交 ${ids} 条本体定义候选(${outcomeText})。${errs.length > 0 ? `校验问题:${errs.join(';')}` : ''}`;
 }
 
+const detailText = (r) => {
+  const d = r.detail ?? {};
+  if (r.layer === 'proposal') return `动作「${d.action ?? '未知'}」,理由:${d.reasoning ?? '无'}`;
+  if (r.layer === 'decision') return d.decision === 'approve' ? '批准' : d.decision === 'reject' ? `驳回(原因:${d.reason ?? '未填'})` : '撤销';
+  if (r.layer === 'execution') return changeText(d.changes, undefined);
+  return '';
+};
+const timeText = (at) => { try { return new Date(at).toLocaleString('zh-CN', { hour12: false }); } catch { return at; } };
+
 export function formatAudit(rows) {
   if (!rows?.length) return '没有审计记录。';
   const layerText = { proposal: '提案', decision: '决策', execution: '执行' };
   const lines = rows.map((r, i) => {
-    const who = r.actor ? `由 ${r.actor}` : '';
-    const detail = r.detail && typeof r.detail === 'object' ? JSON.stringify(r.detail) : '';
-    return `第 ${i + 1} 条:${layerText[r.layer] ?? r.layer}${who} 于 ${r.at}${detail ? `,内容:${detail}` : ''}`;
+    const who = r.actor ? `,操作人 ${r.actor}` : '';
+    return `第 ${i + 1} 条:${layerText[r.layer] ?? r.layer}${who},时间 ${timeText(r.at)}:${detailText(r)}`;
   });
   return `审计记录共 ${rows.length} 条。${lines.join(';')}。${rows.some(r => r.gap) ? '注:部分记录存在缺口,已如实标注。' : ''}`;
 }
 
+const CODE_MAP = [
+  [/no evidence|requires evidence/, '缺少数据依据:该候选没有附数据依据,无法确认。'],
+  [/validation failed/, '校验未通过:候选内容与业务规则不一致,已阻止提交,请修正后重试。'],
+  [/requires a reason|reason required/, '驳回/撤销必须填写原因。'],
+  [/no such action/, '本体中没有这个动作,请先提交该动作的定义候选。'],
+  [/duplicate-object/, '对象名称重复,请合并或改名后重新提交。'],
+  [/link-endpoint-missing/, '关系引用的对象不存在,请先定义该对象。'],
+  [/unknown-level/, '后果等级无效,只允许 read、internal-write、external-effect。'],
+  [/invalid-property-type/, '属性类型无效,只允许 text、number、money、date、reference。'],
+  [/action-object-missing/, '动作的作用对象未定义,请先定义该对象。'],
+  [/字段错误|field/, '提交内容不符合字段规范,请按工具说明的格式重新提交。'],
+];
+
 export function businessError(e) {
   const msg = String(e?.message ?? e);
-  if (e?.name === 'PermissionError') return `权限不足:你没有批准该动作的权限(撤销同样受限)。(${msg})`;
-  if (msg.includes('no evidence')) return '缺少数据依据:该候选没有附数据依据,无法确认。';
-  if (msg.includes('reason')) return '驳回/撤销必须填写原因。';
-  if (msg.includes('validation failed')) return `校验未通过,候选已被阻止:${msg}`;
-  if (e?.name === 'StateError') return `操作顺序有误:候选当前状态不允许此操作。(${msg})`;
-  if (msg.includes('no such action')) return '本体中没有这个动作,请先提交该动作的定义候选。';
-  if (msg.includes('field') || msg.includes('字段')) return `提交内容不符合规范:${msg}`;
+  if (e?.name === 'PermissionError') return '权限不足:你没有批准该动作的权限,请联系有权限的人处理。';
+  if (e?.name === 'StateError') return '操作顺序有误:候选当前状态不允许此操作。';
+  if (e?.name === 'IdempotencyError') return '该操作已执行过,不会重复执行。';
+  for (const [re, text] of CODE_MAP) if (re.test(msg)) return text;
   return `操作失败:${msg}`;
 }

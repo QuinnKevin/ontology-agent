@@ -31,7 +31,7 @@ export function apply(ctx, config) {
         instance_id: { type: 'string', description: '指定实例 ID 时只查该实例。' },
       },
       output: genericOutput((args, value) => formatQuery(args.object_type, value)),
-      execute: (args) => handleQuery(args, svc, role),
+      execute: async (args) => { try { return handleQuery(args, svc, role); } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_submit_candidate',
@@ -42,7 +42,7 @@ export function apply(ctx, config) {
         evidence: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true, description: '数据依据列表,每项 { ref, note? };至少一项。' },
         reasoning: { type: 'string', required: true, description: '推理理由。' },
       },
-      output: genericOutput((args, value) => formatSubmit(value)),
+      output: genericOutput((args, value) => formatSubmit(value, args.params)),
       execute: async (args, exec) => {
         try {
           const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
@@ -60,7 +60,7 @@ export function apply(ctx, config) {
       description: '列出候选操作及其状态(只读,业务化表述)。审核决定权只属于用户,不提供给你。',
       parameters: {},
       output: genericOutput((args, value) => formatCandidates(value)),
-      execute: (args) => handleListCandidates(args, svc),
+      execute: async (args) => { try { return handleListCandidates(args, svc); } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_propose_definition',
@@ -87,7 +87,8 @@ export function apply(ctx, config) {
           const ids = await svc.proposeDefinitions(entries);
           const agent = exec.agent ?? currentAgent;
           if (!agent) return { proposed_ids: ids, outcome: 'unavailable' };
-          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_propose_definition', reason: `本体定义候选 ${ids.length} 条。请批准或拒绝。` });
+          const summary = entries.map(e => e.kind === 'object' ? `新增对象「${e.content?.name}」` : e.kind === 'action' ? `新增动作「${e.content?.name}」(等级:${e.content?.level})` : e.kind === 'link' ? `新增关系「${e.content?.from}→${e.content?.to}」` : `属性条目 ${e.id}`).join(';');
+          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_propose_definition', reason: `本体定义候选 ${ids.length} 条:${summary}。请批准或拒绝。` });
           if (outcome === 'allowed-once') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'accept' })), role); return { proposed_ids: ids, outcome, errors: r.errors }; }
           if (outcome === 'rejected') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role); return { proposed_ids: ids, outcome, errors: r.errors }; }
           return { proposed_ids: ids, outcome };
@@ -99,7 +100,7 @@ export function apply(ctx, config) {
       description: '读取当前已生效的本体定义与待批定义候选(只读,业务化表述)。用于核对对象/属性/动作是否已生效。',
       parameters: {},
       output: genericOutput((args, value) => formatDefinitions(value)),
-      execute: async () => ({ ontology: await svc.loadOntology(), pending_definitions: await svc.listDefinitionProposals() }),
+      execute: async () => { try { return { ontology: await svc.loadOntology(), pending_definitions: await svc.listDefinitionProposals() }; } catch (e) { throw new Error(businessError(e)); } },
     })),
     ctx.tools.register(defineTool({
       name: 'ontology_query_audit',
@@ -111,7 +112,7 @@ export function apply(ctx, config) {
         to: { type: 'string', description: '结束时间(ISO),可选。' },
       },
       output: genericOutput((args, value) => formatAudit(value)),
-      execute: async (args) => svc.auditQuery({ objectType: args.object_type, actor: args.actor, from: args.from, to: args.to }),
+      execute: async (args) => { try { return svc.auditQuery({ objectType: args.object_type, actor: args.actor, from: args.from, to: args.to }); } catch (e) { throw new Error(businessError(e)); } },
     })),
   ];
   return () => { offCreated(); disposeService(); for (const d of disposers) d(); };

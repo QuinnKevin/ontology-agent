@@ -58,3 +58,29 @@ test('formatDefinitionSubmit reports count and validation problems', () => {
   assert.ok(text.includes('已驳回'));
   assert.ok(text.includes('evidence-required'));
 });
+
+test('formatAudit never leaks JSON or English keys', () => {
+  const text = formatAudit([
+    { layer: 'proposal', objectType: 'baojia', actor: 'agent', at: '2026-12-13T01:00:00Z', detail: { action: 'create-quotation', reasoning: '演示报价创建' } },
+    { layer: 'decision', objectType: 'baojia', actor: 'Quinn', at: '2026-12-13T01:01:00Z', detail: { decision: 'approve' } },
+    { layer: 'execution', objectType: 'baojia', actor: '', at: '2026-12-13T01:02:00Z', detail: { changes: [{ fn: 'create-instance', objectType: 'baojia', id: 'auto-1' }] } },
+  ]);
+  assert.ok(!text.includes('{') && !text.includes('JSON') && !text.includes('objectType') && !text.includes('changes'));
+  assert.ok(text.includes('演示报价创建'));
+  assert.ok(text.includes('批准'));
+  assert.ok(text.includes('创建了 baojia 实例 auto-1'));
+});
+
+test('formatSubmit includes business result of execution', () => {
+  const text = formatSubmit({ candidate_id: 'c1', outcome: 'allowed-once', status: 'approved', execution: 'succeeded', changes: [{ fn: 'create-instance', objectType: 'baojia', id: 'auto-9' }] }, { amount: '100.00' });
+  assert.ok(text.includes('创建了 baojia 实例 auto-9'));
+  assert.ok(text.includes('金额 100.00'));
+  assert.ok(!text.includes('changes'));
+});
+
+test('businessError covers requires-evidence and drops raw English', () => {
+  assert.ok(businessError(new Error('definition entry k1 requires evidence')).includes('缺少数据依据'));
+  assert.ok(businessError(new ValidationError('validation failed: [{"rule":"equals"}]')).includes('校验未通过'));
+  const pe = businessError(new PermissionError('actor sales cannot approve create-quotation'));
+  assert.ok(!pe.includes('cannot') && !pe.includes('actor'));
+});
