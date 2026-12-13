@@ -28,7 +28,7 @@ const parseCsv = (text: string): string[][] => {
 
 export async function importCsv(csvText: string, mapping: Record<string, string>, storage: Storage, targetType: string, def?: OntologyDef, idColumn: string = 'id'): Promise<ImportResult> {
   const result: ImportResult = { imported: 0, skipped: [], errors: [] };
-  const rows = parseCsv(csvText);
+  const rows = parseCsv(csvText.replace(/^\uFEFF/, ''));
   if (rows.length === 0) return result;
   const header = rows[0];
   if (!header.includes(idColumn)) { result.errors.push({ line: 1, reason: `missing ${idColumn} column` }); return result; }

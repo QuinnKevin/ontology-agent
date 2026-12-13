@@ -47,7 +47,7 @@ const parseCsv = (text) => {
 };
 export async function importCsv(csvText, mapping, storage, targetType, def, idColumn = 'id') {
     const result = { imported: 0, skipped: [], errors: [] };
-    const rows = parseCsv(csvText);
+    const rows = parseCsv(csvText.replace(/^\uFEFF/, ''));
     if (rows.length === 0)
         return result;
     const header = rows[0];

@@ -1,7 +1,8 @@
 const resolve = async (ref, params, engine) => {
     if (ref.source === 'param')
         return params[ref.paramName ?? ''];
-    const inst = await engine.get(ref.type ?? '', ref.id ?? '');
+    const id = ref.idParam ? String(params[ref.idParam] ?? '') : (ref.id ?? '');
+    const inst = await engine.get(ref.type ?? '', id);
     return inst?.props[ref.prop ?? ''];
 };
 export async function runChecks(checks, params, engine) {

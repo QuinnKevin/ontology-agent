@@ -72,23 +72,22 @@ test('loadScenarioFiles imports base CSVs with zero errors', async () => {
   } finally { await rm(dir, { recursive: true, force: true }); await rm(dataDir, { recursive: true, force: true }); }
 });
 
-test('service.loadScenario resets, imports and proposes definitions', async () => {
+test('service.loadScenario preset path imports demo-data and proposes v2 list', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'scenario-svc-'));
-  const dataDir = await mkdtemp(join(tmpdir(), 'scenario-svc-data-'));
+  const realDir = join(process.cwd(), 'scenario-b2b');
   try {
-    await writeScenario(dir);
     const roles: any = [{ name: 'sales', objectGrants: { customer: {}, order: {} }, actionGrants: ['settle-order'] }];
-    const svc = new OntologyService({ dataDir: dataDir, roles });
+    const svc = new OntologyService({ dataDir: dir, roles });
     await svc.saveOntology({ objects: [{ name: 'old', properties: [] }], links: [], actions: [] } as any);
     await svc.importCsv('id,name\nOLD-1,stale\n', { name: 'name' }, 'old');
-    const r = await svc.loadScenario(dir);
+    const r = await svc.loadScenario(realDir);
     assert.equal(r.errors.length, 0);
-    assert.equal(r.imports.length, 5);
-    assert.equal(r.ids.length, MINI_ENTRIES.length);
+    assert.equal(r.imports.length, 17);
+    assert.equal(r.ids.length, 58);
     const rows = await svc.query('customer', {}, 'sales');
-    assert.equal(rows.length, 1);
+    assert.ok(rows.length > 0);
     assert.deepEqual(await svc.query('old', {}, 'sales'), []);
-  } finally { await rm(dir, { recursive: true, force: true }); await rm(dataDir, { recursive: true, force: true }); }
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
 test('service.loadScenario failure leaves existing data untouched', async () => {
@@ -96,7 +95,7 @@ test('service.loadScenario failure leaves existing data untouched', async () => 
   const dataDir = await mkdtemp(join(tmpdir(), 'scenario-fail-data-'));
   try {
     await mkdir(join(dir, 'data'), { recursive: true });
-    await writeFile(join(dir, 'ontology-candidates.json'), JSON.stringify(MINI_ENTRIES));
+    await writeFile(join(dir, 'ontology-candidates.json'), JSON.stringify([{ id: 'bad-1', kind: 'action', content: { name: 'x', objectType: 'order', params: [], checks: [], level: 'dangerous', functions: [] }, evidence: [{ ref: 'x' }] }]));
     const roles: any = [{ name: 'sales', objectGrants: { customer: {}, order: {} }, actionGrants: ['settle-order'] }];
     const svc = new OntologyService({ dataDir: dataDir, roles });
     await svc.saveOntology({ objects: [{ name: 'order', properties: [] }], links: [], actions: [] } as any);

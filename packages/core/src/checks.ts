@@ -5,7 +5,8 @@ export interface CheckResult { passed: boolean; differences: { rule: string; exp
 
 const resolve = async (ref: FieldRef, params: Record<string, unknown>, engine: QueryEngine): Promise<unknown> => {
   if (ref.source === 'param') return params[ref.paramName ?? ''];
-  const inst = await engine.get(ref.type ?? '', ref.id ?? '');
+  const id = ref.idParam ? String(params[ref.idParam] ?? '') : (ref.id ?? '');
+  const inst = await engine.get(ref.type ?? '', id);
   return inst?.props[ref.prop ?? ''];
 };
 

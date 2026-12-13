@@ -21,6 +21,7 @@ export interface FieldRef {
     paramName?: string;
     type?: string;
     id?: string;
+    idParam?: string;
     prop?: string;
 }
 export type CheckDef = {

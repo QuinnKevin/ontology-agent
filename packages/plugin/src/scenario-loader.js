@@ -81,7 +81,7 @@ export function buildDefinitionFromEntries(entries) {
 
 const parseHeader = (csv) => {
   const i = csv.indexOf('\n');
-  const h = i < 0 ? csv : csv.slice(0, i);
+  const h = (i < 0 ? csv : csv.slice(0, i)).replace(/^\uFEFF/, '');
   return h.split(',').map(s => s.trim());
 };
 
