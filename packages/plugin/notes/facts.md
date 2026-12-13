@@ -151,3 +151,7 @@
 - **提交方会话记录**:提交工具 exec.agent.id 记入候选/定义提案(submitterSession),审批后按它投递;批量定义审批按提交方会话合并成一条汇总。
 - **客户端页面契约(以已装第三方插件源码为准)**:工厂返回 {inject:[服务名],apply(ctx)};slots.inject('main', () => slots.register(...)) 用普通回调;页面 fetch 用文档相对路径(不带前导斜杠,`<base href="./">`);sidebar.panellist + main 同 key 由侧边栏 selectPanel 打开。
 - **GitHub 同步**:网络可用时直接 git push(force 推完整历史)比 Git Data API 好;API 上传需限流(并发 2 + 次速率限制退避)。
+## 11. 审批通知合并窗口(计划 6 终版口径,2026-12-14)
+
+- 通知按「提交方会话 + 20 秒滑动窗口」合并:窗口内该会话的全部审批(候选与定义、批了几条)聚成一条(每行前缀「- 」);窗口结束只回窗口内已决定的部分;之后新审批开新窗、再发一条;不同提交方会话各收各的。
+- 实现:createNotifyCoalescer(send, windowMs) 纯函数 + 路由侧 queue;dispose 清计时器。
