@@ -6,8 +6,8 @@ export type ConsequenceLevel = 'read' | 'internal-write' | 'external-effect';
 export interface FieldRef { source: 'param' | 'instance'; paramName?: string; type?: string; id?: string; idParam?: string; prop?: string; }
 export type CheckDef = { kind: 'equals'; left: FieldRef; right: FieldRef } | { kind: 'in-range'; field: FieldRef; min?: number; max?: number };
 export interface ParamDef { name: string; type: PropertyType; required: boolean; }
-export type ActionFunction = 'create-instance' | 'update-instance' | { fn: 'create-instance' | 'update-instance'; objectType?: string; idParam?: string; props?: Record<string, unknown> };
-export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: ActionFunction[]; affected?: { objectType: string; idParam: string }[]; }
+export type ActionFunction = 'create-instance' | 'update-instance' | { fn: 'create-instance' | 'update-instance'; objectType?: string; idParam?: string; props?: Record<string, unknown> } | { fn: 'state-transition'; objectType?: string; idParam: string; field?: string; from?: string[]; to: string };
+export interface ActionDef { name: string; objectType: string; params: ParamDef[]; checks: CheckDef[]; level: ConsequenceLevel; functions: ActionFunction[]; affected?: { objectType: string; idParam: string }[]; preconditions?: { objectType: string; idParam: string; field: string; in: string[] }[]; }
 export interface OntologyDef { objects: ObjectTypeDef[]; links: LinkDef[]; actions: ActionDef[]; }
 
 const VALID_LEVELS: ConsequenceLevel[] = ['read', 'internal-write', 'external-effect'];
@@ -45,11 +45,21 @@ export function validateOntology(def: OntologyDef): { errors: string[] } {
       }
       if (typeof f !== 'object' || f === null || typeof f.fn !== 'string' || !VALID_FUNCTIONS.includes(f.fn)) { errors.push(`invalid-function: ${a.name}: ${JSON.stringify(f)}`); continue; }
       if (f.objectType !== undefined && !seen.has(f.objectType)) errors.push(`invalid-function: ${a.name}: target object ${f.objectType} missing`);
+      if (f.fn === 'state-transition') {
+        if (typeof f.idParam !== 'string' || !f.idParam.trim()) errors.push(`invalid-function: ${a.name}: state-transition idParam must be string`);
+        if (typeof f.to !== 'string' || !f.to.trim()) errors.push(`invalid-function: ${a.name}: state-transition to must be string`);
+        if (f.from !== undefined && (!Array.isArray(f.from) || f.from.some(x => typeof x !== 'string'))) errors.push(`invalid-function: ${a.name}: state-transition from must be string array`);
+        if (f.field !== undefined && typeof f.field !== 'string') errors.push(`invalid-function: ${a.name}: state-transition field must be string`);
+        continue;
+      }
       if (f.idParam !== undefined && typeof f.idParam !== 'string') errors.push(`invalid-function: ${a.name}: idParam must be string`);
       if (f.props !== undefined && (typeof f.props !== 'object' || f.props === null || Array.isArray(f.props))) errors.push(`invalid-function: ${a.name}: props must be object`);
     }
     for (const af of a.affected ?? []) {
       if (typeof af !== 'object' || af === null || !seen.has(af.objectType) || typeof af.idParam !== 'string' || !af.idParam.trim()) errors.push(`invalid-affected: ${a.name}: ${JSON.stringify(af)}`);
+    }
+    for (const pc of a.preconditions ?? []) {
+      if (typeof pc !== 'object' || pc === null || !seen.has(pc.objectType) || typeof pc.idParam !== 'string' || !pc.idParam.trim() || typeof pc.field !== 'string' || !Array.isArray(pc.in) || pc.in.some(x => typeof x !== 'string')) errors.push(`invalid-precondition: ${a.name}: ${JSON.stringify(pc)}`);
     }
   }
   return { errors };

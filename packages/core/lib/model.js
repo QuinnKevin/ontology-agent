@@ -45,6 +45,17 @@ export function validateOntology(def) {
             }
             if (f.objectType !== undefined && !seen.has(f.objectType))
                 errors.push(`invalid-function: ${a.name}: target object ${f.objectType} missing`);
+            if (f.fn === 'state-transition') {
+                if (typeof f.idParam !== 'string' || !f.idParam.trim())
+                    errors.push(`invalid-function: ${a.name}: state-transition idParam must be string`);
+                if (typeof f.to !== 'string' || !f.to.trim())
+                    errors.push(`invalid-function: ${a.name}: state-transition to must be string`);
+                if (f.from !== undefined && (!Array.isArray(f.from) || f.from.some(x => typeof x !== 'string')))
+                    errors.push(`invalid-function: ${a.name}: state-transition from must be string array`);
+                if (f.field !== undefined && typeof f.field !== 'string')
+                    errors.push(`invalid-function: ${a.name}: state-transition field must be string`);
+                continue;
+            }
             if (f.idParam !== undefined && typeof f.idParam !== 'string')
                 errors.push(`invalid-function: ${a.name}: idParam must be string`);
             if (f.props !== undefined && (typeof f.props !== 'object' || f.props === null || Array.isArray(f.props)))
@@ -53,6 +64,10 @@ export function validateOntology(def) {
         for (const af of a.affected ?? []) {
             if (typeof af !== 'object' || af === null || !seen.has(af.objectType) || typeof af.idParam !== 'string' || !af.idParam.trim())
                 errors.push(`invalid-affected: ${a.name}: ${JSON.stringify(af)}`);
+        }
+        for (const pc of a.preconditions ?? []) {
+            if (typeof pc !== 'object' || pc === null || !seen.has(pc.objectType) || typeof pc.idParam !== 'string' || !pc.idParam.trim() || typeof pc.field !== 'string' || !Array.isArray(pc.in) || pc.in.some(x => typeof x !== 'string'))
+                errors.push(`invalid-precondition: ${a.name}: ${JSON.stringify(pc)}`);
         }
     }
     return { errors };

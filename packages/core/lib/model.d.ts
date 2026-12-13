@@ -44,6 +44,13 @@ export type ActionFunction = 'create-instance' | 'update-instance' | {
     objectType?: string;
     idParam?: string;
     props?: Record<string, unknown>;
+} | {
+    fn: 'state-transition';
+    objectType?: string;
+    idParam: string;
+    field?: string;
+    from?: string[];
+    to: string;
 };
 export interface ActionDef {
     name: string;
@@ -55,6 +62,12 @@ export interface ActionDef {
     affected?: {
         objectType: string;
         idParam: string;
+    }[];
+    preconditions?: {
+        objectType: string;
+        idParam: string;
+        field: string;
+        in: string[];
     }[];
 }
 export interface OntologyDef {

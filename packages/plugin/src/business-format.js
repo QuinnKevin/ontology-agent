@@ -184,6 +184,10 @@ export function businessError(e) {
       try {
         const diffs = JSON.parse(msg.slice(i));
         const parts = diffs.map(d => {
+          if (d.rule === 'state-in') {
+            if (d.actual === 'missing') return '目标对象不存在或状态为空,请先核对记录';
+            return `状态不符:当前 ${d.actual},只允许 ${d.expected}`;
+          }
           if (d.rule === 'equals' && (d.expected === 'value present' || d.actual === 'missing')) return '缺少可比较的数值,请先确认单据已存在';
           if (d.rule === 'equals' && d.expected !== undefined && d.actual !== undefined) return `数值不一致(应为 ${d.expected},实际 ${d.actual})`;
           if (d.rule === 'equals') return '数值不一致';

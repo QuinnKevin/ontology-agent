@@ -1,4 +1,4 @@
-import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, importCsv, reviewProposal, nextDocId as coreNextDocId } from '@agent-platform/core';
+import { openStorage, createQueryEngine, createPermissions, createCandidateQueue, createAuditLog, runChecks, runGuards, importCsv, reviewProposal, nextDocId as coreNextDocId } from '@agent-platform/core';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadScenarioFiles, preflightScenario, previewSource, importSource, DEMO_SPEC, validateDefinitionEntries, buildDefinitionFromEntries, readDomainGuide, matchObject, parseHeader } from './scenario-loader.js';
@@ -52,8 +52,12 @@ export class OntologyService {
       canRevoke: (actor, action) => this.canApproveWithFallback(actor, action),
       validate: async (action, params) => {
         const def = this.ontology?.actions.find(a => a.name === action);
-        if (!def || def.checks.length === 0) return { passed: true, differences: [] };
-        return runChecks(def.checks, params, this.engine);
+        if (!def) return { passed: true, differences: [] };
+        const hasChecks = def.checks.length > 0 || (def.preconditions?.length ?? 0) > 0 || def.functions.some(f => typeof f === 'object' && f?.fn === 'state-transition');
+        if (!hasChecks) return { passed: true, differences: [] };
+        const c = await runChecks(def.checks, params, this.engine);
+        const g = await runGuards(def, params, this.engine);
+        return { passed: c.passed && g.passed, differences: [...c.differences, ...g.differences] };
       },
     };
   }
@@ -92,7 +96,7 @@ export class OntologyService {
   }
   async runFunctions(def, params) {
     const changes = [];
-    const fns = (def.functions ?? []).map(f => typeof f === 'string' ? { fn: f } : { fn: f.fn, objectType: f.objectType, idParam: f.idParam, props: f.props });
+    const fns = (def.functions ?? []).map(f => typeof f === 'string' ? { fn: f } : { fn: f.fn, objectType: f.objectType, idParam: f.idParam, props: f.props, field: f.field, from: f.from, to: f.to });
     for (const f of fns) {
       if (f.fn === 'create-instance') {
         const objectType = f.objectType ?? def.objectType;
@@ -100,6 +104,13 @@ export class OntologyService {
         const props = { ...(f.props ?? {}), ...params }; delete props.id;
         await this.storage.appendInstance(objectType, id, props);
         changes.push({ fn: 'create-instance', objectType, id });
+      } else if (f.fn === 'state-transition') {
+        const objectType = f.objectType ?? def.objectType;
+        const id = String(params[f.idParam ?? 'id'] ?? '');
+        if (!id) throw new Error('state-transition 缺少目标编号');
+        const field = f.field ?? 'status';
+        await this.storage.updateInstance(objectType, id, { [field]: f.to });
+        changes.push({ fn: 'state-transition', objectType, id, props: { [field]: f.to } });
       } else if (f.fn === 'update-instance') {
         const objectType = f.objectType ?? def.objectType;
         const id = String(params[f.idParam ?? 'id'] ?? '');
