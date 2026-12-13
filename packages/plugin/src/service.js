@@ -37,10 +37,19 @@ export class OntologyService {
     this.definitionFile = this.dataDir + '/definition-proposals.json';
     try { this.definitionProposals = JSON.parse(await readFile(this.definitionFile, 'utf8')); } catch { this.definitionProposals = []; }
   }
+  canApproveWithFallback(actor, action) {
+    const roles = this.opts.roles ?? [];
+    const anyGranted = roles.some(r => (r.actionGrants ?? []).includes(action));
+    if (anyGranted) return this.perms.canApprove(actor, action);
+    const def = this.ontology?.actions.find(a => a.name === action);
+    if (!def) return false;
+    if (def.level === 'external-effect') return actor === 'finance';
+    return true;
+  }
   queueOpts() {
     return {
-      canApprove: (actor, action) => this.perms.canApprove(actor, action),
-      canRevoke: (actor, action) => this.perms.canApprove(actor, action),
+      canApprove: (actor, action) => this.canApproveWithFallback(actor, action),
+      canRevoke: (actor, action) => this.canApproveWithFallback(actor, action),
       validate: async (action, params) => {
         const def = this.ontology?.actions.find(a => a.name === action);
         if (!def || def.checks.length === 0) return { passed: true, differences: [] };
