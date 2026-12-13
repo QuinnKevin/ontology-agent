@@ -101,6 +101,14 @@ export function apply(ctx, config) {
           } catch (e) { return Response.json({ ok: false, error: businessError(e) }); }
         },
       }), 'agent-platform: review definitions route');
+      scope.effect(() => scope.connection.fetch.register({
+        path: '/api/agent-platform/reset-data', methods: ['POST'], requestBody: 'buffered',
+        fetch: async () => { try { if (svc.mode !== 'admin') return Response.json({ ok: false, error: '请先在本体工作台切换到本体管理模式' }); await svc.resetAll(); return Response.json({ ok: true }); } catch (e) { return Response.json({ ok: false, error: businessError(e) }); } },
+      }), 'agent-platform: reset data route');
+      scope.effect(() => scope.connection.fetch.register({
+        path: '/api/agent-platform/load-preset', methods: ['POST'], requestBody: 'buffered',
+        fetch: async () => { try { if (svc.mode !== 'admin') return Response.json({ ok: false, error: '请先在本体工作台切换到本体管理模式' }); const r = await svc.loadScenario(scenarioDir); return Response.json({ ok: r.outcome === 'loaded', errors: r.errors }); } catch (e) { return Response.json({ ok: false, error: businessError(e) }); } },
+      }), 'agent-platform: load preset route');
     }),
     ctx.tools.register(defineTool({
       name: 'ontology_list_candidates',
