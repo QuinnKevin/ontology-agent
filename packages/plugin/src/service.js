@@ -117,7 +117,8 @@ export class OntologyService {
     try {
       const changes = await this.runFunctions(def, c.params);
       await this.queue.succeed(id, changes, def.level === 'external-effect' ? `idem-${id}` : undefined);
-      await this.audit.appendExecution({ objectType: def.objectType, objectId: id, actor: '', at: new Date().toISOString(), detail: { changes, params: c.params, affected: affectedOf(def, c.params) } });
+      const approver = [...c.decisions].reverse().find(d => d.kind === 'approve')?.actor ?? this.currentRole ?? 'system';
+      await this.audit.appendExecution({ objectType: def.objectType, objectId: id, actor: approver, at: new Date().toISOString(), detail: { action: c.action, changes, params: c.params, affected: affectedOf(def, c.params) } });
       return { id, status: 'succeeded', changes };
     } catch (e) {
       await this.queue.fail(id, String(e));
