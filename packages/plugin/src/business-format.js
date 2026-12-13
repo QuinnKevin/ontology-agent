@@ -38,10 +38,11 @@ export function formatCandidates(value) {
 
 const changeText = (changes, params) => (changes ?? []).map(ch => {
   if (ch.fn === 'create-instance') {
-    const paramsText = Object.entries(params ?? {}).filter(([k]) => k !== 'id' && LABELS[k] !== undefined).map(([k, v]) => `${LABELS[k]} ${v}`).join(',');
-    return `创建了 ${LABELS[ch.objectType] ?? ch.objectType} 实例 ${ch.id}${paramsText ? `(${paramsText})` : ''}`;
+    const src = ch.props ?? params ?? {};
+    const propsText = Object.entries(src).filter(([k]) => k !== 'id' && LABELS[k] !== undefined).map(([k, v]) => `${LABELS[k]} ${v}`).join(',');
+    return `创建了 ${LABELS[ch.objectType] ?? ch.objectType} 实例 ${ch.id}${propsText ? `(${propsText})` : ''}`;
   }
-  if (ch.fn === 'update-instance') {
+  if (ch.fn === 'update-instance' || ch.fn === 'state-transition') {
     const propsText = Object.entries(ch.props ?? {}).filter(([k]) => LABELS[k] !== undefined).map(([k, v]) => `${LABELS[k]} ${v}`).join(',');
     return `更新了${LABELS[ch.objectType] ?? ch.objectType} ${ch.id}${propsText ? `(${propsText})` : ''}`;
   }

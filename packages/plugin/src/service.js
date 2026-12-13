@@ -136,7 +136,7 @@ export class OntologyService {
         const id = params.id ?? await this.nextDocId(objectType);
         const props = { ...resolveProps(f.props), ...params }; delete props.id;
         await this.storage.appendInstance(objectType, id, props);
-        changes.push({ fn: 'create-instance', objectType, id });
+        changes.push({ fn: 'create-instance', objectType, id, props });
       } else if (f.fn === 'state-transition') {
         const objectType = f.objectType ?? def.objectType;
         const id = String(params[f.idParam ?? 'id'] ?? '');
@@ -223,7 +223,7 @@ export class OntologyService {
     for (const c of existing) {
       const a = JSON.stringify(c.params ?? {});
       const b = JSON.stringify(input.params ?? {});
-      if (a === b) throw new Error('已有内容相同的候选操作待批准,请勿重复提交;如需修改请先驳回原候选。');
+      if (a === b) throw new Error(`已有内容相同的候选操作待批准(编号 ${c.id}),请勿重复提交;请用户用「审核候选 ${c.id}」发起批准或驳回。`);
     }
     const id = await this.queue.propose({ ...input, level: def.level });
     await this.audit.appendProposal({ objectType: def.objectType, objectId: id, actor: 'agent', at: new Date().toISOString(), detail: { action: input.action, params: input.params, reasoning: input.reasoning, evidence: input.evidence, affected: affectedOf(def, input.params) } });

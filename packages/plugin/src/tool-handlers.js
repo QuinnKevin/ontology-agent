@@ -17,6 +17,13 @@ export async function handleSubmitCandidate(args, svc) {
   return { candidate_id: id, status: 'pending', note: '候选已提交,等待用户在审核界面确认;你无权执行' };
 }
 
+export async function handleGetCandidate(svc, id) {
+  await svc.ready();
+  const c = (await svc.listCandidates()).find(x => x.id === id);
+  if (!c) throw new Error(`候选不存在:${id}`);
+  return c;
+}
+
 export async function handleListCandidates(args, svc) {
   const all = await svc.listCandidates();
   const list = all.map(c => ({ id: c.id, action: c.action, status: c.status, level: c.level, createdAt: c.createdAt, hasEvidence: (c.evidence?.length ?? 0) > 0 }));

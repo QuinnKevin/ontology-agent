@@ -1,7 +1,7 @@
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
-import { handleQuery, handleListCandidates, applyApproval } from './src/tool-handlers.js'
+import { handleQuery, handleListCandidates, handleGetCandidate, applyApproval } from './src/tool-handlers.js'
 import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatDefinitionReview, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError, buildLabelMap } from './src/business-format.js'
 import { validateDefinitionEntries } from './src/scenario-loader.js'
 import { fileURLToPath } from 'node:url'
@@ -98,6 +98,27 @@ export function apply(ctx, config) {
           if (outcome === 'allowed-once') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'accept' })), role()); return { proposed_ids: ids, outcome, errors: r.errors }; }
           if (outcome === 'rejected') { const r = await svc.reviewDefinitions((entries).map(e => ({ id: e.id, decision: 'reject', reason: 'user rejected' })), role()); return { proposed_ids: ids, outcome, errors: r.errors }; }
           return { proposed_ids: ids, outcome };
+        } catch (e) { throw new Error(businessError(e)); }
+      },
+    })),
+    ctx.tools.register(defineTool({
+      name: 'ontology_review_candidate',
+      description: '对待批操作候选发起审核(重新弹出批准提示):用户说批准/驳回某条待批候选时调用;批准后系统立即执行。审核决定权只属于用户。',
+      parameters: { candidate_id: { type: 'string', required: true, description: '待批候选编号(可用「列出候选操作」查得)。' } },
+      output: genericOutput((args, value) => formatSubmit(value, value?.params)),
+      execute: async (args, exec) => {
+        try {
+          const c = await handleGetCandidate(svc, args.candidate_id);
+          if (c.status !== 'pending') return { candidate_id: args.candidate_id, outcome: 'not-pending', note: `该候选当前状态为 ${c.status},无需审核。` };
+          const actionDef = svc.ontology?.actions?.find(a => a.name === c.action);
+          const allowedRoles = [...new Set([...(svc.opts?.roles ?? []).filter(r => (r.actionGrants ?? []).includes(c.action)).map(r => r.name), ...(actionDef?.approvalRoles ?? [])])].map(n => ROLE_LABELS[n] ?? n);
+          const roleHint = allowedRoles.length > 0 ? `,需${allowedRoles.join('/')}批准` : actionDef?.level === 'external-effect' ? ',未配置精确授权,按分级需财务批准' : ',未配置精确授权,按分级当前身份可批';
+          const agent = exec.agent ?? currentAgent;
+          if (!agent) return { candidate_id: args.candidate_id, outcome: 'unavailable' };
+          const outcome = await ctx.approval.request({ agent, toolName: 'ontology_review_candidate', reason: `待批候选:动作「${c.action}」,理由:${c.reasoning ?? '无'}${roleHint}。请批准或驳回。` });
+          const applied = await applyApproval(svc, args.candidate_id, role(), outcome);
+          if (applied.status === 'approved') { const executed = await svc.executeCandidate(args.candidate_id); return { ...applied, execution: executed.status, changes: executed.changes, params: c.params }; }
+          return applied;
         } catch (e) { throw new Error(businessError(e)); }
       },
     })),
