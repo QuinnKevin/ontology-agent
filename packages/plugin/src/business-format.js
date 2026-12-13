@@ -67,7 +67,8 @@ export function formatPreview(value) {
     const samples = (t.sample ?? []).join(' | ');
     return `${LABELS[t.table] ?? t.table}表:字段 ${cols}${samples ? `;样本:${samples}` : ''}`;
   });
-  return `数据源共 ${tables.length} 张表。${lines.join(';')}。`;
+  const note = value?.domainNote ? `领域说明:${value.domainNote}` : '';
+  return `数据源共 ${tables.length} 张表。${lines.join(';')}。${note}`;
 }
 
 export function formatScenarioLoad(value) {

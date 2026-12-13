@@ -167,6 +167,11 @@ export async function previewSource(sourceDir, spec = DEMO_SPEC) {
   return tables;
 }
 
+/** 读取场景领域说明(domain-guide.md);缺失时返回空串。场景知识随场景包走,平台层不感知。 */
+export async function readDomainGuide(sourceDir) {
+  try { return await readFile(join(sourceDir, 'domain-guide.md'), 'utf8'); } catch { return ''; }
+}
+
 /** 按 demo-data 表结构导入数据(idColumn 为主键列)。 */
 export async function importSource(sourceDir, storage, def, spec = DEMO_SPEC) {
   const errors = [];

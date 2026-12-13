@@ -139,7 +139,7 @@ export function apply(ctx, config) {
         try {
           const mode = args.mode ?? 'load';
           if (mode === 'reset') { await svc.resetAll(); return { mode: 'reset', reset_done: true, imports: [], errors: [], ids: [] }; }
-          if (mode === 'preview') { return { mode: 'preview', tables: await svc.previewScenario(scenarioDir + '/demo-data') }; }
+          if (mode === 'preview') { const pv = await svc.previewScenario(scenarioDir + '/demo-data'); return { mode: 'preview', tables: pv.tables, domainNote: pv.domainNote }; }
           if (mode === 'import') {
             const agent0 = exec.agent ?? currentAgent;
             if (!agent0) return { mode: 'import', imports: [], errors: [], ids: [], outcome: 'unavailable' };
