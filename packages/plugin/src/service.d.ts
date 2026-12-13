@@ -22,6 +22,7 @@ export class OntologyService {
   executeCandidate(id: string): Promise<{ id: string; status: string; changes?: unknown[]; error?: string }>;
   runFunctions(def: { objectType: string; functions: ActionFunction[] }, params: Record<string, unknown>): Promise<unknown[]>;
   resetAll(): Promise<void>;
+  resetData(): Promise<void>;
   previewScenario(sourceDir: string): Promise<{ table: string; file: string; columns: { name: string; type: string }[]; sample: string[] }[]>;
   importScenario(sourceDir: string, spec?: { file: string; objectType: string; idColumn?: string }[], defOverride?: unknown): Promise<{ outcome: 'loaded' | 'failed'; imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[] }>;
   loadScenario(scenarioDir: string): Promise<{ outcome: 'loaded' | 'failed'; cleared: boolean; entries: ProposalEntry[]; imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[]; ids: string[] }>;

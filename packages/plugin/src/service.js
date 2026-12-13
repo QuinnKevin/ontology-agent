@@ -111,6 +111,14 @@ export class OntologyService {
     for await (const r of this.storage.scan(objectType)) ids.push(r.id);
     return coreNextDocId(prefix, ids);
   }
+  async resetData() {
+    await this.ready();
+    await this.storage.reset();
+    await rm(join(this.dataDir, 'audit.jsonl'), { force: true });
+    await rm(join(this.dataDir, 'candidates.jsonl'), { force: true });
+    this.queue = createCandidateQueue(this.storage, this.queueOpts());
+    this.audit = await createAuditLog(this.storage);
+  }
   async resetAll() {
     await this.ready();
     await this.storage.reset();

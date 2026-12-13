@@ -145,7 +145,7 @@ export function apply(ctx, config) {
             if (!agent0) return { mode: 'import', imports: [], errors: [], ids: [], outcome: 'unavailable' };
             const outcome0 = await ctx.approval.request({ agent: agent0, toolName: 'ontology_load_scenario', reason: '将导入 demo-data 全部 17 张表数据(会先清空平台数据)。请批准或拒绝。' });
             if (outcome0 !== 'allowed-once') return { mode: 'import', imports: [], errors: [], ids: [], outcome: outcome0 };
-            await svc.resetAll();
+            await svc.resetData();
             const r0 = await svc.importScenario(scenarioDir + '/demo-data');
             if (r0.outcome === 'failed') { await svc.resetAll(); return { mode: 'import', imports: r0.imports, errors: r0.errors, ids: [], outcome: 'failed', cleared: true }; }
             return { mode: 'import', imports: r0.imports, errors: [], ids: [], outcome: 'allowed-once', cleared: true };
