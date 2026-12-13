@@ -246,7 +246,7 @@ export class OntologyService {
   async auditQuery(filter) { await this.ready(); return this.audit.query(filter); }
   async proposeDefinitions(entries) {
     await this.ready();
-    if (this.mode !== 'admin') throw new Error('当前是业务模式:本体定义的管理(生成/修改/删除)需先切换到本体管理模式,让用户说「切换到本体管理模式」后再操作。');
+    if (this.mode !== 'admin') throw new Error('当前是业务模式:本体定义的管理(生成/修改/删除)需先在本体工作台切换到本体管理模式后再操作(对话中不切换)。');
     return this.proposeDefinitionsUnchecked(entries);
   }
   async proposeDefinitionsUnchecked(entries) {

@@ -198,7 +198,7 @@ export function apply(ctx, config) {
       execute: async (args, exec) => {
         try {
           const mode = args.mode ?? 'load';
-          if (mode !== 'preview' && svc.mode !== 'admin') return { mode, outcome: 'business-mode', errors: [], ids: [], imports: [], errorText: '当前是业务模式:载入/清空/重置演示场景属于本体管理操作,需先让用户说「切换到本体管理模式」。预览不受限制。' };
+          if (mode !== 'preview' && svc.mode !== 'admin') return { mode, outcome: 'business-mode', errors: [], ids: [], imports: [], errorText: '当前是业务模式:载入/清空/重置演示场景属于本体管理操作,请用户在本体工作台页面切换到本体管理模式后再操作(对话中不切换)。预览不受限制。' };
           if (mode === 'reset') { await svc.resetAll(); return { mode: 'reset', reset_done: true, imports: [], errors: [], ids: [] }; }
           if (mode === 'preview') { const pv = await svc.previewScenario(scenarioDir + '/demo-data'); return { mode: 'preview', tables: pv.tables, domainNote: pv.domainNote }; }
           if (mode === 'import') {
