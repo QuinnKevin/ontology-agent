@@ -8,6 +8,7 @@ export interface ProposalEntry {
     status?: 'pending' | 'accepted' | 'modified' | 'rejected';
     modifiedContent?: unknown;
     reason?: string;
+    submitterSession?: string;
 }
 export interface ReviewDecision {
     id: string;

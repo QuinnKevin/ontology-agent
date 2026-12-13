@@ -1,14 +1,14 @@
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { OntologyService } from './src/service.js'
-import { handleQuery, handleListCandidates, handleGetCandidate, applyApproval, buildSnapshot } from './src/tool-handlers.js'
+import { handleQuery, handleListCandidates, handleGetCandidate, applyApproval, buildSnapshot, notifySubmitter } from './src/tool-handlers.js'
 import { formatQuery, formatCandidates, formatSubmit, formatDefinitions, formatAudit, formatDefinitionSubmit, formatDefinitionReview, formatScenarioLoad, formatEvidence, resolveEvidence, formatRoleSwitch, ROLE_LABELS, businessError, buildLabelMap } from './src/business-format.js'
 import { validateDefinitionEntries } from './src/scenario-loader.js'
 import { fileURLToPath } from 'node:url'
 
 const scenarioDir = fileURLToPath(new URL('./scenario-b2b/', import.meta.url));
 export const name = 'agent-platform-host'
-export const inject = ['tools', 'approval']
+export const inject = ['tools', 'approval', 'agents']
 export const Config = z.object({
   dataDir: z.string().default('agent-platform-data'),
   roles: z.any().default([]),
@@ -28,6 +28,12 @@ export function apply(ctx, config) {
   const role = () => svc.currentRole;
   let currentAgent = null;
   const offCreated = ctx.on('agent/created', (agent) => { currentAgent = agent; });
+
+  // 审批后通知提交方会话:宿主侧 agents 注册表按会话 id 取 live agent,
+  // inbox.splice('next-turn',0,0,[msg]) durable 投递下一条用户输入并唤醒 agent。
+  // 审批方会话 id 从 HTTP 路由侧拿不到(精确 fetch 路由只有 Request),同会话保护跳过。
+  const agentsLookup = (sessionId) => { try { return ctx.agents?.get(sessionId); } catch { return undefined; } };
+  const notifySubmitterAgent = (sessionId, text, approverSessionId) => notifySubmitter(agentsLookup, sessionId, text, approverSessionId);
 
   const disposers = [
     ctx.tools.register(defineTool({
@@ -55,7 +61,7 @@ export function apply(ctx, config) {
         try {
           const missing = checkEvidence(args.evidence);
           if (missing) return { candidate_id: '', outcome: 'rejected', status: 'rejected', note: missing.note };
-          const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '' });
+          const id = await svc.propose({ action: args.action, params: args.params ?? {}, evidence: args.evidence ?? [], reasoning: args.reasoning ?? '', submitterSession: exec?.agent?.id });
           const actionDef0 = svc.ontology?.actions?.find(a => a.name === args.action);
           const allowedRoles = [...new Set([...(svc.opts?.roles ?? []).filter(r => (r.actionGrants ?? []).includes(args.action)).map(r => r.name), ...(actionDef0?.approvalRoles ?? [])])].map(n => ROLE_LABELS[n] ?? n);
           const roleHint = allowedRoles.length > 0 ? `需${allowedRoles.join('/')}批准` : actionDef0?.level === 'external-effect' ? '需财务批准(按分级)' : '当前身份可批(按分级)';
@@ -84,9 +90,17 @@ export function apply(ctx, config) {
             if (body.decision === 'approve') {
               await svc.approve(body.candidate_id, svc.currentRole);
               const executed = await svc.executeCandidate(body.candidate_id);
+              const c = (await svc.listCandidates()).find(x => x.id === body.candidate_id);
+              const resultText = executed.status === 'succeeded'
+                ? `已被批准并执行:${JSON.stringify(executed.changes ?? [])}`
+                : `已被批准,但执行失败:${executed.error ?? '未知错误'}`;
+              notifySubmitterAgent(c?.submitterSession, `你在本体工作台提交的候选 ${body.candidate_id} ${resultText}`);
               return Response.json({ ok: true, status: executed.status, changes: executed.changes });
             }
-            await svc.reject(body.candidate_id, svc.currentRole, body.reason ?? '工作台驳回');
+            const reason = body.reason ?? '工作台驳回';
+            await svc.reject(body.candidate_id, svc.currentRole, reason);
+            const c = (await svc.listCandidates()).find(x => x.id === body.candidate_id);
+            notifySubmitterAgent(c?.submitterSession, `你在本体工作台提交的候选 ${body.candidate_id} 已被驳回:${reason}`);
             return Response.json({ ok: true, status: 'rejected' });
           } catch (e) { return Response.json({ ok: false, error: businessError(e) }); }
         },
@@ -96,7 +110,18 @@ export function apply(ctx, config) {
         fetch: async (request) => {
           const body = await request.json();
           try {
-            const r = await svc.reviewDefinitions((body.decisions ?? []).map((d) => ({ id: d.id, decision: d.decision, reason: d.reason })), svc.currentRole);
+            const decisions = (body.decisions ?? []).map((d) => ({ id: d.id, decision: d.decision, reason: d.reason }));
+            const r = await svc.reviewDefinitions(decisions, svc.currentRole);
+            // 全部通过才生效:此时逐条通知提交方会话(部分失败时整体不生效,不通知)。
+            if (r.errors.length === 0) {
+              for (const d of decisions) {
+                const entry = r.reviewed?.find(e => e.id === d.id);
+                if (!entry?.submitterSession) continue;
+                notifySubmitterAgent(entry.submitterSession, d.decision === 'accept'
+                  ? `你在本体工作台提交的定义候选 ${d.id} 已被批准并生效`
+                  : `你在本体工作台提交的定义候选 ${d.id} 已被驳回:${d.reason ?? ''}`);
+              }
+            }
             return Response.json({ ok: true, errors: r.errors, applied: r.changes.length });
           } catch (e) { return Response.json({ ok: false, error: businessError(e) }); }
         },
@@ -129,7 +154,7 @@ export function apply(ctx, config) {
           const entries = args.entries ?? [];
           const entryErrors = validateDefinitionEntries(entries);
           if (entryErrors.length > 0) throw new Error(entryErrors.join(';'));
-          const ids = await svc.proposeDefinitions(entries);
+          const ids = await svc.proposeDefinitions(entries, exec?.agent?.id);
           const summary = entries.map(e => e.kind === 'object' ? `对象「${e.content?.name}」` : e.kind === 'action' ? `动作「${e.content?.name}」` : e.kind === 'link' ? `关系「${e.content?.from}→${e.content?.to}」` : `属性条目 ${e.id}`).join(';');
           return { proposed_ids: ids, outcome: 'pending', note: `已提交 ${ids.length} 条本体定义候选(${summary}),进入待批队列。批准与驳回请用户在本体工作台的待批定义中处理;聊天界面不审批定义。` };
         } catch (e) { throw new Error(businessError(e)); }

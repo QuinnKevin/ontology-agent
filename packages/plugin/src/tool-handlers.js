@@ -1,5 +1,6 @@
 /** 四个 agent 工具的执行函数:纯函数,单测入口。角色由调用方传入。 */
 export const TOOL_NAMES = ['ontology_query', 'ontology_submit_candidate', 'ontology_list_candidates', 'ontology_propose_definition', 'ontology_load_scenario', 'ontology_switch_role'];
+import { randomUUID } from 'node:crypto';
 
 export async function handleQuery(args, svc, role) {
   if (args.instance_id) {
@@ -54,10 +55,55 @@ export async function handleProposeDefinition(args, svc) {
   return { proposed_ids: await svc.proposeDefinitions(args.entries ?? []) };
 }
 
+/**
+ * 构造一条最小的用户文本消息(唯一 id 字符串 + 用户消息体),供 inbox 投递。
+ * 形状依据 @deepseek-ai/dsh-llm 的 UserMessage:role:'user'、source:{kind:'user'}、
+ * content:[{type:'text',text}]、唯一 id;与 dsh-api-session-controller 里
+ * createUserMessage({ content, source: { kind: 'user' } }) 的构造一致。
+ */
+export function buildNotifyMessage(text) {
+  return {
+    id: randomUUID(),
+    role: 'user',
+    source: { kind: 'user' },
+    content: [{ type: 'text', text: String(text) }],
+  };
+}
+
+/**
+ * 向提交方会话投递审批结果通知。宿主侧通道参考 dsh-api-session-controller 的
+ * `ctx.agents.get(sessionId)` 用法:agent.inbox.splice('next-turn', 0, 0, [msg])
+ * 会把消息作为该会话的下一个用户输入 durable 投递并唤醒 agent。
+ * 同会话保护:提交方会话与审批方会话相同时跳过(避免自扰);审批方会话取不到时
+ * 传 undefined 即跳过该保护。任何形状/异常问题都不能影响审批主流程:一律吞掉。
+ * @returns 是否真正投递。
+ */
+export function notifySubmitter(agentsLookup, sessionId, text, approverSessionId) {
+  try {
+    if (!sessionId || typeof sessionId !== 'string' || !text) return false;
+    if (approverSessionId != null && sessionId === approverSessionId) return false;
+    const agent = typeof agentsLookup === 'function' ? agentsLookup(sessionId) : undefined;
+    if (!agent || typeof agent.inbox?.splice !== 'function') return false;
+    agent.inbox.splice('next-turn', 0, 0, [buildNotifyMessage(text)]);
+    return true;
+  } catch { return false; }
+}
+
 /** 审批结果 → 候选状态迁移(纯函数)。outcome 为 DSH 审批缝隙的四类结果。 */
-export async function applyApproval(svc, candidateId, role, outcome, reason) {
-  if (outcome === 'allowed-once') { await svc.approve(candidateId, role); return { candidate_id: candidateId, outcome, status: 'approved' }; }
-  if (outcome === 'rejected') { await svc.reject(candidateId, role, reason || 'user rejected'); return { candidate_id: candidateId, outcome, status: 'rejected' }; }
+export async function applyApproval(svc, candidateId, role, outcome, reason, notify) {
+  if (outcome === 'allowed-once') {
+    await svc.approve(candidateId, role);
+    const c = (await svc.listCandidates()).find(x => x.id === candidateId);
+    if (typeof notify === 'function') notify(c?.submitterSession, `你在本体工作台提交的候选 ${candidateId} 已被批准`);
+    return { candidate_id: candidateId, outcome, status: 'approved' };
+  }
+  if (outcome === 'rejected') {
+    const r = reason || 'user rejected';
+    await svc.reject(candidateId, role, r);
+    const c = (await svc.listCandidates()).find(x => x.id === candidateId);
+    if (typeof notify === 'function') notify(c?.submitterSession, `你在本体工作台提交的候选 ${candidateId} 已被驳回:${r}`);
+    return { candidate_id: candidateId, outcome, status: 'rejected' };
+  }
   return { candidate_id: candidateId, outcome, status: 'pending', note: '无人应答或已取消,候选保持待确认' };
 }
 

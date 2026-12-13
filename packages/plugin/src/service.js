@@ -226,7 +226,8 @@ export class OntologyService {
       const b = JSON.stringify(input.params ?? {});
       if (a === b) throw new Error(`已有内容相同的候选操作待批准(编号 ${c.id}),请勿重复提交;请用户用「审核候选 ${c.id}」发起批准或驳回。`);
     }
-    const id = await this.queue.propose({ ...input, level: def.level, owner: this.currentRole });
+    // submitterSession:提交方会话 id(agent 会话),审批后据此向提交方投递结果通知。
+    const id = await this.queue.propose({ ...input, level: def.level, owner: this.currentRole, submitterSession: input.submitterSession });
     await this.audit.appendProposal({ objectType: def.objectType, objectId: id, actor: 'agent', at: new Date().toISOString(), detail: { action: input.action, params: input.params, reasoning: input.reasoning, evidence: input.evidence, affected: affectedOf(def, input.params) } });
     return id;
   }
@@ -245,7 +246,7 @@ export class OntologyService {
   async expire() { await this.ready(); return this.queue.expireOverdue(); }
   async disposeCandidate(id, note) { await this.ready(); await this.queue.dispose(id, note); }
   async auditQuery(filter) { await this.ready(); return this.audit.query(filter); }
-  async proposeDefinitions(entries) {
+  async proposeDefinitions(entries, submitterSession) {
     await this.ready();
     if (this.mode !== 'admin') throw new Error('当前是业务模式:本体定义的管理(生成/修改/删除)需先在本体工作台切换到本体管理模式后再操作(对话中不切换)。');
     // 提交即校验:动作字段引用必须存在于(当前本体 + 同批新对象)中,坏候选不进队列
@@ -257,11 +258,11 @@ export class OntologyService {
     };
     const crossErrors = validateFieldReferences(merged);
     if (crossErrors.length > 0) throw new Error(`字段引用校验未通过:${crossErrors.join(';')}。请按真实字段名重新生成后再提交。`);
-    return this.proposeDefinitionsUnchecked(entries);
+    return this.proposeDefinitionsUnchecked(entries, submitterSession);
   }
-  async proposeDefinitionsUnchecked(entries) {
+  async proposeDefinitionsUnchecked(entries, submitterSession) {
     for (const e of entries) { if (!e.evidence) throw new Error(`definition entry ${e.id} requires evidence`); }
-    const byId = new Map(entries.map(e => [e.id, { ...e, status: 'pending' }]));
+    const byId = new Map(entries.map(e => [e.id, { ...e, status: 'pending', submitterSession }]));
     this.definitionProposals = [...this.definitionProposals.filter(p => !byId.has(p.id)), ...byId.values()];
     await writeFile(this.definitionFile, JSON.stringify(this.definitionProposals));
     return entries.map(e => e.id);

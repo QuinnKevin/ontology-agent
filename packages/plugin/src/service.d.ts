@@ -1,6 +1,6 @@
 import type { Filter, OntologyDef, RoleDef, Candidate, ProposalEntry, ReviewDecision, ActionFunction } from '@agent-platform/core';
 export interface OntologyServiceOptions { dataDir: string; roles: RoleDef[]; initialRole?: string; }
-export interface ProposeInput { action: string; params: Record<string, unknown>; evidence: { ref: string; note?: string }[]; reasoning: string; sourceKey?: string; }
+export interface ProposeInput { action: string; params: Record<string, unknown>; evidence: { ref: string; note?: string }[]; reasoning: string; sourceKey?: string; submitterSession?: string; }
 export interface Row { id: string; props: Record<string, unknown>; }
 export class OntologyService {
   constructor(opts: OntologyServiceOptions);
@@ -29,7 +29,7 @@ export class OntologyService {
   importScenario(sourceDir: string, spec?: { file: string; objectType: string; idColumn?: string }[], defOverride?: unknown): Promise<{ outcome: 'loaded' | 'failed'; imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[] }>;
   loadScenario(scenarioDir: string): Promise<{ outcome: 'loaded' | 'failed'; cleared: boolean; entries: ProposalEntry[]; imports: { objectType: string; result: unknown }[]; errors: { file?: string; line?: number; reason: string }[]; ids: string[] }>;
   auditQuery(filter: { objectType?: string; objectId?: string; actor?: string; from?: string; to?: string }): Promise<unknown[]>;
-  proposeDefinitions(entries: ProposalEntry[]): Promise<string[]>;
+  proposeDefinitions(entries: ProposalEntry[], submitterSession?: string): Promise<string[]>;
   listDefinitionProposals(): Promise<ProposalEntry[]>;
   reviewDefinitions(decisions: ReviewDecision[], actor: string): Promise<{ applied: OntologyDef; errors: string[]; reviewed: ProposalEntry[]; changes: unknown[] }>;
 }
