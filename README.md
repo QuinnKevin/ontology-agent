@@ -28,8 +28,8 @@
 
 - 多角色审批与身份/模式切换只在「本体工作台」页面顶部进行(业务员/主管/财务;业务/本体管理),对话不切换、不代审;候选批准后系统自动通知提交方会话、agent 续跑。多人会签与审批收件箱属后续版本。
 - 审计展示时区演示版固定 Asia/Shanghai(可配置)。
-- 数据接入面板、血缘自动同步(改本体自动同步牵连项)属后续版本(V2,见 PRD 13.1)。
-- 执行函数目录共六类:create-instance、update-instance、state-transition、calculate、condition-branch、fill-default;其中 condition-branch(条件分支)已进目录与校验、执行体待后续版本。
+- 数据接入面板属后续版本;血缘自动同步已纳入下一迭代 V2(见 docs/PRD-V2.md FR-016)。
+- 执行函数目录六类中 condition-branch(条件分支)只有目录占位、没有执行体(V1 不得使用);V2 从目录移除(见 docs/PRD-V2.md FR-014)。
 - 本体以文件存储(JSONL),未接图谱数据库。
 - 演示数据为公开口径示例,不含任何真实企业数据。
 
