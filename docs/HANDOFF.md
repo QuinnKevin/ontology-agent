@@ -1,7 +1,7 @@
 # HANDOFF — 真实环境 M1 已完成，下一步 M2
 
 > 写给新对话的接手者。先读这一份，再读下面的链接即可接着干。
-> 更新：2026-12-27。当前分支 `main`；M1 代码提交 `15742bb`（本文件在其之后的一个提交）。
+> 更新：2026-12-27。当前分支 `main`；M1 代码最终提交 `ec71122`；本文件所在提交见 `git log`（本地 main 与 GitHub main 同一哈希）。
 > 上一个目标已 marked complete；新对话请直接开始「下一步」一节的事，不要重做 M1。
 
 ## 1. 状态一览
@@ -13,8 +13,10 @@
 | 已完成 | **M1：身份 / 角色 / CASL 权限 / SQLite 本体库 / 数据 API / 最小 Web 界面**（详见下） |
 | 未做 | M2 候选/审批/审计；M3 CSV 导入；M4 DSH 对话 + MCP 工具；M5 部署/备份 |
 | 测试 | server 35/35、tsc 通过、web build 通过、Playwright 4/4（最近一次 2026-12-26 深夜） |
-| 旧版本 | **tag `v0.1-demo-prototype` = `af6331c`**（展示版原型最后状态）；**tag `pre-m1` = `d9b19e8`**（M1 合并前的 main）。同名分支 `archive/v0.1-demo-prototype`、`archive/pre-m1` 也在。 |
-| 分支 | `main` = M1；`feat/real-env-m1` 仍指向 `15742bb`（同一提交）。 |
+| 旧版本 | **tag `v0.1-demo-prototype` = `af6331c`**（展示版原型最后状态）；**tag `pre-m1` = `2445b87`**（M1 合并前的 main）。同名分支 `archive/v0.1-demo-prototype`、`archive/pre-m1` 也在。 |
+| 分支 | `main` = M1；`feat/real-env-m1` 也指向 `ec71122`（M1 最终提交）。 |
+
+> 注：2026-12-27 的推送因 github.com 直连被阻断，改走 GitHub API；GitHub 重写了提交的时间／尾换行，commit SHA 与最初本地不同（同 tree、同消息）。已把本地 main 对齐为 GitHub 的提交哈希（`edb7568` → M1 最终 `ec71122`）。
 
 **旧版本怎么找回**：`git checkout v0.1-demo-prototype` 或 `git checkout pre-m1`；GitHub 的 Tags 页面也能按 tag 下载 ZIP。要回到 M1：`git checkout main`。
 
@@ -71,7 +73,7 @@ Playwright 要 3001/5173 空闲；本机 Chrome。dev 的 `.env` 与 `apps/serve
 - **Drizzle migration** 目前是 `CREATE TABLE IF NOT EXISTS` 幂等建表，还没版本号（M2 需补）。
 - **M1 有意没做**：Tailwind/shadcn（用的是手写 CSS）、grant 管理 UI/接口（seed/SQL 写入）、单条实例接口、候选/审批/审计、导入、DSH 对话、部署/备份。
 - **旧的 DSH spike**：`D:\dsh\diaoyan\spike-dsh-sdk`（不在仓库，含临时凭据副本——不要提交或外传）。已验证：SDK 会话/事件流/自定义预设/MCP v2/SQLite 会话持久化与 resume。**M4 再做**，本轮不碰。
-- Review：fresh-context 评审提 C1（hidden field filter oracle）+ I1–I4，已全部在 `15742bb` 修复；review 结果与 minor 台账在 progress.md。**当前无未修的 Critical/Important**。
+- Review：fresh-context 评审提 C1（hidden field filter oracle）+ I1–I4，已全部在 `ec71122` 修复；review 结果与 minor 台账在 progress.md。**当前无未修的 Critical/Important**。
 
 ## 6. 下一步：M2（推荐从这里开始）
 
