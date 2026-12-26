@@ -29,6 +29,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `HOST` | 127.0.0.1 | 监听地址（本地） |
 | `BETTER_AUTH_SECRET` | — | **必填**，登录签名密钥（≥ 32 字符） |
 | `BETTER_AUTH_URL` | http://127.0.0.1:3001 | 登录回调使用的服务地址 |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | http://127.0.0.1:5173 | 允许的额外 Origin（Vite 开发服务器的地址；多个用逗号分隔） |
 | `DATABASE_PATH` | data/dev.sqlite | 业务 SQLite 文件（相对 apps/server 运行目录） |
 | `SEED_DEV_PASSWORD` | dev-password-123 | 两个开发账号的密码（仅 dev seed 用） |
 
@@ -51,6 +52,14 @@ pnpm -C apps/server dev
 | sales@local.test | sales（业务员） |
 
 服务启动后：`http://127.0.0.1:3001/health` → `{ "ok": true }`。
+
+再开一个终端跑 Web 界面：
+
+```powershell
+pnpm -C apps/web dev
+```
+
+打开 `http://127.0.0.1:5173` → 用 `sales@local.test` 或 `admin@local.test` 登录。Vite 把 `/api` 代理到 3001。
 
 ## 4. 看什么（用 curl 走一遍）
 
@@ -114,4 +123,8 @@ curl.exe -s -b cookies-admin.txt http://127.0.0.1:3001/api/admin/users
 ```powershell
 pnpm -C apps/server test
 pnpm -C apps/server typecheck
+pnpm -C apps/web build
+pnpm -C apps/web test   # Playwright：自动 seed 并起 3001 + 5173
 ```
+
+Playwright 使用本机 Chrome（channel chrome）；需要 3001/5173 端口空闲、已有 e2e 种子库 `data/e2e.sqlite`。

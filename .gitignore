@@ -4,3 +4,6 @@ node_modules/
 tmp-dbg-*/
 .env
 apps/server/data/
+apps/web/dist/
+apps/web/test-results/
+apps/web/playwright-report/
