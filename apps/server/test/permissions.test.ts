@@ -32,7 +32,16 @@ describe('ability from grants (CASL)', () => {
   it('rowCondition returns the object grant condition, or null when unrestricted', () => {
     expect(rowCondition(buildAbility(sales), 'order')).toEqual({ owner: '王强' });
     expect(rowCondition(buildAbility(manager), 'order')).toBeNull();
-    expect(rowCondition(buildAbility(nobody), 'order')).toBeNull();
+    expect(() => rowCondition(buildAbility(nobody), 'order')).toThrow();
+  });
+
+  it('treats an empty visibleProps list as no access instead of crashing CASL', () => {
+    const grants = {
+      objectGrants: [{ objectName: 'order', rowFilter: null, visibleProps: [] as string[] }],
+      actionGrants: [] as string[],
+    };
+    expect(() => buildAbility(grants)).not.toThrow();
+    expect(accessibleObjects(buildAbility(grants), ontology)).toEqual([]);
   });
 
   it('action grants allow approving only the granted actions', () => {
@@ -63,6 +72,11 @@ describe('composeWhere (row-level filter)', () => {
     const w = composeWhere({ owner: '王强' }, { owner: '李四' });
     expect(w!.whereSql).toContain(' AND ');
     expect(w!.params).toEqual(expect.arrayContaining(['王强', '李四']));
+  });
+
+  it('binds boolean values as SQLite 0/1 instead of letting better-sqlite3 throw', () => {
+    const w = composeWhere(null, { owner: true });
+    expect(w!.params).toContain(1);
   });
 
   it('rejects unsupported operators and malformed conditions with FilterError', () => {

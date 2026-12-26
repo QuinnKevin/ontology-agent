@@ -20,11 +20,16 @@ export function registerDataRoutes(app: FastifyInstance, deps: { db: AppDb; auth
 
     const current = getCurrentOntology(deps.db);
     if (!current) return reply.code(404).send({ error: 'no ontology' });
+
+    // Check the grant before looking the object up: unknown and ungranted objects answer the same 403,
+    // so callers cannot enumerate ontology object names.
+    const ability = abilityForUser(deps.db, request.user!.id);
+    if (!ability.can('read', objectType)) return reply.code(403).send({ error: 'forbidden' });
+
     const obj = current.definition.objects.find((o) => o.name === objectType);
     if (!obj) return reply.code(404).send({ error: 'unknown object' });
 
-    const ability = abilityForUser(deps.db, request.user!.id);
-    if (!ability.can('read', objectType)) return reply.code(403).send({ error: 'forbidden' });
+    const allowed = new Set(visibleFields(ability, current.definition, objectType));
 
     const rawLimit = parseNonNegativeInt(q.limit);
     const rawOffset = parseNonNegativeInt(q.offset);
@@ -47,6 +52,14 @@ export function registerDataRoutes(app: FastifyInstance, deps: { db: AppDb; auth
       }
     }
 
+    // A filter may only reference fields this caller can already read. Otherwise equality/$in on a
+    // hidden field combined with `total` would act as a yes/no oracle for the hidden value.
+    if (userFilter) {
+      for (const key of Object.keys(userFilter)) {
+        if (!allowed.has(key)) return reply.code(400).send({ error: 'filter field is not visible' });
+      }
+    }
+
     let where: { whereSql: string; params: unknown[] } | null;
     try {
       where = composeWhere(rowCondition(ability, objectType), userFilter);
@@ -64,7 +77,6 @@ export function registerDataRoutes(app: FastifyInstance, deps: { db: AppDb; auth
       .prepare('SELECT id, props, version ' + baseSql + ' ORDER BY id LIMIT ? OFFSET ?')
       .all(...params, limit, offset) as { id: string; props: string; version: number }[];
 
-    const allowed = new Set(visibleFields(ability, current.definition, objectType));
     const rows = dataRows.map((r) => {
       const full = JSON.parse(r.props) as Record<string, unknown>;
       const props: Record<string, unknown> = {};

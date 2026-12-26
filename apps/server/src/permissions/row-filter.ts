@@ -15,12 +15,16 @@ const FIELD_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const isPrimitive = (v: unknown): v is string | number | boolean =>
   typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
 
+// better-sqlite3 cannot bind JS booleans; json_extract returns 0/1 for JSON booleans.
+const toSqlValue = (v: string | number | boolean): string | number =>
+  typeof v === 'boolean' ? (v ? 1 : 0) : v;
+
 const addConditionEntries = (cond: Record<string, unknown>, parts: string[], params: unknown[]): void => {
   for (const [field, value] of Object.entries(cond)) {
     if (!FIELD_RE.test(field)) throw new FilterError(`invalid filter field: ${field}`);
     if (isPrimitive(value)) {
       parts.push('json_extract("props", ?) = ?');
-      params.push(`$.${field}`, value);
+      params.push(`$.${field}`, toSqlValue(value));
       continue;
     }
     if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -31,7 +35,7 @@ const addConditionEntries = (cond: Record<string, unknown>, parts: string[], par
         throw new FilterError('$in expects a non-empty array of primitives');
       }
       parts.push(`json_extract("props", ?) IN (${list.map(() => '?').join(', ')})`);
-      params.push(`$.${field}`, ...list);
+      params.push(`$.${field}`, ...list.map(toSqlValue));
       continue;
     }
     throw new FilterError(`unsupported filter value for ${field}`);

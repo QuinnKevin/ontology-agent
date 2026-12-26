@@ -1,7 +1,7 @@
 # RUNBOOK：真实环境 M1（本地）
 
 > 状态：M1（身份 / 角色 / 权限 / SQLite 本体与数据 API）本地可跑。**还不是试点版本**：尚无候选、审批、审计、CSV 导入、DSH 对话、备份。
-> 目标读者：开发、产品经理（在 Windows PowerShell 下照做即可）。
+> 目标读者：开发、产品经理。以下命令在 **PowerShell 7（pwsh）** 下验证过；Windows PowerShell 5.1 会把传给 curl.exe 的 JSON 引号剥掉，请用 `pwsh`，或直接用浏览器。
 
 ## 1. 准备
 
@@ -29,8 +29,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `HOST` | 127.0.0.1 | 监听地址（本地） |
 | `BETTER_AUTH_SECRET` | — | **必填**，登录签名密钥（≥ 32 字符） |
 | `BETTER_AUTH_URL` | http://127.0.0.1:3001 | 登录回调使用的服务地址 |
-| `BETTER_AUTH_TRUSTED_ORIGINS` | http://127.0.0.1:5173 | 允许的额外 Origin（Vite 开发服务器的地址；多个用逗号分隔） |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | 未设置（`.env.example` 已填 http://127.0.0.1:5173） | 允许的额外 Origin（Vite 开发服务器的地址；多个用逗号分隔） |
 | `DATABASE_PATH` | data/dev.sqlite | 业务 SQLite 文件（相对 apps/server 运行目录） |
+| `WEB_DIST` | server 的 ../../web/dist | 构建后的 Web dist 路径；存在时才用 @fastify/static 托管 |
 | `SEED_DEV_PASSWORD` | dev-password-123 | 两个开发账号的密码（仅 dev seed 用） |
 
 `.env` 不进仓库（.gitignore 已忽略）；`apps/server/.env.example` 是模板。
@@ -101,8 +102,9 @@ curl.exe -s -b cookies-sales.txt --get --data-urlencode 'filter={"owner":"李四
 # $in 李四+王强 → 仍只有 2 条 王强
 curl.exe -s -b cookies-sales.txt --get --data-urlencode 'filter={"owner":{"$in":["李四","王强"]}}' http://127.0.0.1:3001/api/data/order
 
-# 未授权的对象 → 403
+# 未授权或不存在对象 → 同一 403（不给枚举存在性）
 curl.exe -s -i -b cookies-sales.txt http://127.0.0.1:3001/api/data/customer
+curl.exe -s -i -b cookies-sales.txt http://127.0.0.1:3001/api/data/nope
 ```
 
 管理员（`admin@local.test`）登录后：
@@ -118,6 +120,7 @@ curl.exe -s -b cookies-admin.txt http://127.0.0.1:3001/api/admin/users
 
 - 授权数据：`app_object_grants(role_id, object_name, row_filter JSON, visible_props JSON)`、`app_action_grants`。**M1 还没有配置 grant 的界面/接口**，由 seed 或 SQL 写入。
 - 行级过滤：`{"owner":"王强"}` 等值、`{"owner":{"$in":[...]}}`；用户传入的 `filter` 永远与 grant 条件 AND。未知操作符 → 400。
+- `filter` 只能用**当前用户看得到的字段**；隐藏字段 / 未知字段 → 400（避免用 `filter` + `total` 做隐藏值侧信道）。
 - 字段可见性：`visible_props` 为 null 表示全部；数组表示仅这些。
 - 所有数据在一个 SQLite：`DATABASE_PATH`（better-auth 的 user/session/account/verification 也在里面）。
 - `/api/ontology` 只返回当前用户有 grant 的对象，并删掉不可见属性。
@@ -136,4 +139,4 @@ pnpm -C apps/web build
 pnpm -C apps/web test   # Playwright：自动 seed 并起 3001 + 5173
 ```
 
-Playwright 使用本机 Chrome（channel chrome）；需要 3001/5173 端口空闲、已有 e2e 种子库 `data/e2e.sqlite`。
+Playwright 使用本机 Chrome（channel chrome）；需要 3001/5173 端口空闲；每次运行会自动 seed 到 `data/e2e.sqlite`。

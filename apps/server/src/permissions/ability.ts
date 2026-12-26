@@ -25,6 +25,9 @@ export function actionSubject(actionName: string): string {
 export function buildAbility(grants: RoleGrants): Ability {
   const rules: Record<string, unknown>[] = [];
   for (const g of grants.objectGrants) {
+    // An empty field list means no field may be read -> the object is not accessible.
+    // (CASL throws on an empty fields array, so omit the rule entirely: fail closed.)
+    if (g.visibleProps !== null && g.visibleProps.length === 0) continue;
     rules.push({
       action: 'read',
       subject: g.objectName,
@@ -54,11 +57,38 @@ export function rowCondition(ability: Ability, objectName: string): Record<strin
   const rules = (ability.rules as { action?: string; subject?: unknown; conditions?: Record<string, unknown> }[]).filter(
     (r) => r.action === 'read' && r.subject === objectName,
   );
-  if (rules.length === 0) return null;
+  if (rules.length === 0) throw new Error(`rowCondition: no read grant for ${objectName}`);
   if (rules.some((r) => !r.conditions)) return null;
   if (rules.length === 1) return { ...rules[0].conditions };
   throw new Error(`multiple conditional read rules for ${objectName} are not supported`);
 }
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v);
+
+const parseObjectGrant = (row: { objectName: string; rowFilter: string | null; visibleProps: string | null }): ObjectGrant | null => {
+  let rowFilter: Record<string, unknown> | null = null;
+  if (row.rowFilter !== null) {
+    try {
+      const parsed: unknown = JSON.parse(row.rowFilter);
+      if (!isRecord(parsed)) return null;
+      rowFilter = parsed;
+    } catch {
+      return null;
+    }
+  }
+  let visibleProps: string[] | null = null;
+  if (row.visibleProps !== null) {
+    try {
+      const parsed: unknown = JSON.parse(row.visibleProps);
+      if (!Array.isArray(parsed) || parsed.some((x) => typeof x !== 'string')) return null;
+      visibleProps = parsed as string[];
+    } catch {
+      return null;
+    }
+  }
+  return { objectName: row.objectName, rowFilter, visibleProps };
+};
 
 export function getGrantsForUser(appDb: AppDb, userId: string): RoleGrants | null {
   const ur = appDb.db
@@ -79,12 +109,15 @@ export function getGrantsForUser(appDb: AppDb, userId: string): RoleGrants | nul
     .where(eq(appActionGrants.roleId, ur.roleId))
     .all();
 
+  const objectGrants: ObjectGrant[] = [];
+  for (const row of objRows) {
+    const grant = parseObjectGrant(row);
+    // Malformed grant JSON/shape is ignored -> that object stays inaccessible (fail closed).
+    if (grant) objectGrants.push(grant);
+  }
+
   return {
-    objectGrants: objRows.map((r) => ({
-      objectName: r.objectName,
-      rowFilter: r.rowFilter ? (JSON.parse(r.rowFilter) as Record<string, unknown>) : null,
-      visibleProps: r.visibleProps ? (JSON.parse(r.visibleProps) as string[]) : null,
-    })),
+    objectGrants,
     actionGrants: actRows.map((a) => a.actionName),
   };
 }

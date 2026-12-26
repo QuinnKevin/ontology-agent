@@ -235,14 +235,14 @@ M1 = 身份、角色/权限、SQLite 本体库、本体/数据 API、最小 Web 
 
 | 位置 | 责任 |
 | --- | --- |
-| `apps/server/src/app.ts` | Fastify 装配：health + auth 路由 + 各接口 |
+| `apps/server/src/app.ts` | Fastify 装配：health + auth 路由 + 各接口；`webDist` 存在时 register @fastify/static 托管构建产物 |
 | `apps/server/src/auth.ts`、`src/auth/*` | better-auth 实例、登录路由、requireUser、requireAdmin、角色常量/读取 |
 | `apps/server/src/permissions/ability.ts` | 由角色 grants 构建 CASL ability；可访问对象、可见字段、行条件 |
 | `apps/server/src/permissions/row-filter.ts` | 行条件 + 用户 filter → 参数化 SQL 谓词；只能 AND，验证表达式 |
 | `apps/server/src/ontology/repository.ts` | 读取/写入本体版本（ontology JSON） |
 | `apps/server/src/routes/*` | `/api/me`、`/api/admin/users`、`/api/ontology`、`/api/data/:objectType` |
 | `apps/server/src/db/*` | Drizzle schema、better-sqlite3 客户端、幂等迁移、dev seed |
-| `apps/server/test/*` | 29 个单测/集成测试（schema、auth、roles、permission、data-api、seed） |
+| `apps/server/test/*` | 35 个单测/集成测试（schema、auth、roles、permission、data-api、seed、grants-robust、static） |
 | `apps/web` | React 19 + Vite 最小界面：登录 → 本体对象列表 → 数据表；admin 用户列表 |
 | `apps/web/tests/smoke.spec.ts` | Playwright：未登录 / sales / admin / 无角色 四条走查 |
 | `docs/RUNBOOK-REAL-ENV.md` | 本地起步、环境变量、账号、curl 验收 |

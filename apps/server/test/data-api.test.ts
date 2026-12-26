@@ -108,6 +108,22 @@ describe('ontology + data APIs with row/field permissions', () => {
     expect(in1.json().rows.every((r: { props: { owner: string } }) => r.props.owner === '王强')).toBe(true);
   });
 
+  it('rejects filters on hidden or unknown fields (no side-channel through total)', async () => {
+    for (const filter of [{ cost_usd: '120.00' }, { cost_usd: { $in: ['120.00', '999.00'] } }, { nope: 'x' }]) {
+      const res = await app.inject({ method: 'GET', url: '/api/data/order', headers: { cookie: salesCookie }, query: { filter: JSON.stringify(filter) } });
+      expect(res.statusCode).toBe(400);
+    }
+    const ok = await app.inject({ method: 'GET', url: '/api/data/order', headers: { cookie: salesCookie }, query: { filter: JSON.stringify({ owner: '王强' }) } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().total).toBe(2);
+  });
+
+  it('accepts a boolean filter value without a 500', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/data/order', headers: { cookie: salesCookie }, query: { filter: JSON.stringify({ owner: true }) } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().total).toBe(0);
+  });
+
   it('applies the row filter in SQL before limit/offset', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/data/order', headers: { cookie: salesCookie }, query: { limit: '1' } });
     expect(res.statusCode).toBe(200);
@@ -116,7 +132,7 @@ describe('ontology + data APIs with row/field permissions', () => {
     expect(res.json().rows[0].id).toBe('ORD-002');
   });
 
-  it('defaults to 50 rows, caps limit at 200 and rejects invalid limit/filter', async () => {
+  it('caps limit at 200 and rejects invalid limit/filter', async () => {
     const bad = await app.inject({ method: 'GET', url: '/api/data/order', headers: { cookie: salesCookie }, query: { filter: '{broken' } });
     expect(bad.statusCode).toBe(400);
     const badOp = await app.inject({ method: 'GET', url: '/api/data/order', headers: { cookie: salesCookie }, query: { filter: JSON.stringify({ owner: { $ne: 'x' } }) } });
@@ -128,11 +144,13 @@ describe('ontology + data APIs with row/field permissions', () => {
     expect(big.json().rows.length).toBeLessThanOrEqual(200);
   });
 
-  it('returns 403 for a known but ungranted object, 404 for an unknown object, 401 without login', async () => {
+  it('returns 403 for both ungranted and unknown objects (no existence oracle), 401 without login', async () => {
     const forbidden = await app.inject({ method: 'GET', url: '/api/data/customer', headers: { cookie: salesCookie } });
     expect(forbidden.statusCode).toBe(403);
-    const unknown = await app.inject({ method: 'GET', url: '/api/data/nope', headers: { cookie: managerCookie } });
-    expect(unknown.statusCode).toBe(404);
+    const unknownSales = await app.inject({ method: 'GET', url: '/api/data/nope', headers: { cookie: salesCookie } });
+    expect(unknownSales.statusCode).toBe(403);
+    const unknownManager = await app.inject({ method: 'GET', url: '/api/data/nope', headers: { cookie: managerCookie } });
+    expect(unknownManager.statusCode).toBe(403);
     const unauth = await app.inject({ method: 'GET', url: '/api/data/order' });
     expect(unauth.statusCode).toBe(401);
     const noRole = await app.inject({ method: 'GET', url: '/api/data/order', headers: { cookie: nobodyCookie } });
