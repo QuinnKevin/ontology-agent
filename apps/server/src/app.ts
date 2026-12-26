@@ -1,14 +1,23 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { AppDb } from './db/client.ts';
+import type { Auth } from './auth.ts';
+import { registerAuthRoutes } from './auth/register-routes.ts';
+import { registerMeRoute } from './routes/me.ts';
 
 export interface BuildAppOptions {
-  db?: unknown;
-  auth?: unknown;
+  db?: AppDb;
+  auth?: Auth;
 }
 
-export function buildApp(_opts: BuildAppOptions = {}): FastifyInstance {
+export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: false });
 
   app.get('/health', async () => ({ ok: true }));
+
+  if (opts.db && opts.auth) {
+    registerAuthRoutes(app, opts.auth);
+    registerMeRoute(app, { db: opts.db, auth: opts.auth });
+  }
 
   return app;
 }
