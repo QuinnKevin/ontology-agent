@@ -1,0 +1,87 @@
+{
+  "objects": [
+    {
+      "name": "customer",
+      "displayName": "客户",
+      "properties": [
+        {
+          "name": "customer_name",
+          "type": "text",
+          "displayName": "客户名称"
+        },
+        {
+          "name": "owner",
+          "type": "text",
+          "displayName": "负责人"
+        },
+        {
+          "name": "credit_limit_usd",
+          "type": "money",
+          "displayName": "信用额度"
+        }
+      ]
+    },
+    {
+      "name": "order",
+      "displayName": "订单",
+      "properties": [
+        {
+          "name": "order_no",
+          "type": "text",
+          "displayName": "订单号"
+        },
+        {
+          "name": "customer_id",
+          "type": "text",
+          "displayName": "客户"
+        },
+        {
+          "name": "owner",
+          "type": "text",
+          "displayName": "负责人"
+        },
+        {
+          "name": "total_amount_usd",
+          "type": "money",
+          "displayName": "订单金额"
+        },
+        {
+          "name": "cost_usd",
+          "type": "money",
+          "displayName": "成本"
+        }
+      ]
+    },
+    {
+      "name": "assignment",
+      "displayName": "指派",
+      "properties": [
+        {
+          "name": "assignment_id",
+          "type": "text",
+          "displayName": "编号"
+        },
+        {
+          "name": "order_id",
+          "type": "text",
+          "displayName": "订单"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "name": "order-customer",
+      "from": "order",
+      "to": "customer",
+      "cardinality": "1:1"
+    }
+  ],
+  "actions": [
+    {
+      "name": "approve-order",
+      "objectType": "order",
+      "level": "internal-write"
+    }
+  ]
+}

@@ -4,6 +4,8 @@ import type { Auth } from './auth.ts';
 import { registerAuthRoutes } from './auth/register-routes.ts';
 import { registerMeRoute } from './routes/me.ts';
 import { registerAdminUsersRoutes } from './routes/admin-users.ts';
+import { registerOntologyRoutes } from './routes/ontology.ts';
+import { registerDataRoutes } from './routes/data.ts';
 
 export interface BuildAppOptions {
   db?: AppDb;
@@ -19,6 +21,8 @@ export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
     registerAuthRoutes(app, opts.auth);
     registerMeRoute(app, { db: opts.db, auth: opts.auth });
     registerAdminUsersRoutes(app, { db: opts.db, auth: opts.auth });
+    registerOntologyRoutes(app, { db: opts.db, auth: opts.auth });
+    registerDataRoutes(app, { db: opts.db, auth: opts.auth });
   }
 
   return app;
