@@ -1,6 +1,6 @@
 # 企业通用 Agent 平台(本体 + 候选确认)
 
-> 当前仓库是**展示版原型**（单机、DSH 桌面端、demo-data）。2026-12-25 起不再按演示版继续完善；按真实企业环境要补的差距与顺序见 [docs/PRD-003.md](docs/PRD-003.md)。
+> **2026-12-26：真实环境 M1 已开始落地**——`apps/server`（Fastify + better-auth + CASL + SQLite）、`apps/web`（React/Vite 最小界面）。本地跑法见 [docs/RUNBOOK-REAL-ENV.md](docs/RUNBOOK-REAL-ENV.md)，路线见 [docs/ARCH-WEB.md](docs/ARCH-WEB.md)，差距与顺序见 [docs/PRD-003.md](docs/PRD-003.md)。旧的展示版原型（DSH 桌面插件）保留在 `packages/`，不再继续完善。
 
 让企业数据接入「本体」层(业务对象/属性/关系/受控动作),agent 只能通过本体读写数据;agent 生成候选操作,人工确认后由系统执行。本体初版用文件存储,后续可升级图谱。
 

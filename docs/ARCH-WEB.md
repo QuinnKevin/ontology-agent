@@ -228,3 +228,25 @@ DSH 更新快，我们**不钉某个版本**、也不 fork 它的代码。做法
 3. 先做 **2–3 天技术验证**（SDK 跑通 + 升级冒烟；MCP 调工具）再写正式实施计划、动大工程。
 4. 试点用服务端可用的 DeepSeek API Key（或你定其他模型渠道）。
 5. 其余按 PRD-003 的第一轮试点范围：1 家企业、≤10 人、1 条流程、只开 internal-write 动作、不碰钱。
+
+## 9. M1 代码位置（2026-12-26）
+
+M1 = 身份、角色/权限、SQLite 本体库、本体/数据 API、最小 Web 界面。下一轮（M2）再做候选/审批/审计。
+
+| 位置 | 责任 |
+| --- | --- |
+| `apps/server/src/app.ts` | Fastify 装配：health + auth 路由 + 各接口 |
+| `apps/server/src/auth.ts`、`src/auth/*` | better-auth 实例、登录路由、requireUser、requireAdmin、角色常量/读取 |
+| `apps/server/src/permissions/ability.ts` | 由角色 grants 构建 CASL ability；可访问对象、可见字段、行条件 |
+| `apps/server/src/permissions/row-filter.ts` | 行条件 + 用户 filter → 参数化 SQL 谓词；只能 AND，验证表达式 |
+| `apps/server/src/ontology/repository.ts` | 读取/写入本体版本（ontology JSON） |
+| `apps/server/src/routes/*` | `/api/me`、`/api/admin/users`、`/api/ontology`、`/api/data/:objectType` |
+| `apps/server/src/db/*` | Drizzle schema、better-sqlite3 客户端、幂等迁移、dev seed |
+| `apps/server/test/*` | 29 个单测/集成测试（schema、auth、roles、permission、data-api、seed） |
+| `apps/web` | React 19 + Vite 最小界面：登录 → 本体对象列表 → 数据表；admin 用户列表 |
+| `apps/web/tests/smoke.spec.ts` | Playwright：未登录 / sales / admin / 无角色 四条走查 |
+| `docs/RUNBOOK-REAL-ENV.md` | 本地起步、环境变量、账号、curl 验收 |
+| `apps/server/data/dev.sqlite` 等 | 本地 SQLite（gitignore；由 seed 生成） |
+
+M1 **没有**做：候选、审批、复验、审计、CSV 导入、本体版本发布/回滚、DSH 对话、MCP 工具、部署与备份。
+
