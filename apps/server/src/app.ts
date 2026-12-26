@@ -3,6 +3,7 @@ import type { AppDb } from './db/client.ts';
 import type { Auth } from './auth.ts';
 import { registerAuthRoutes } from './auth/register-routes.ts';
 import { registerMeRoute } from './routes/me.ts';
+import { registerAdminUsersRoutes } from './routes/admin-users.ts';
 
 export interface BuildAppOptions {
   db?: AppDb;
@@ -17,6 +18,7 @@ export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
   if (opts.db && opts.auth) {
     registerAuthRoutes(app, opts.auth);
     registerMeRoute(app, { db: opts.db, auth: opts.auth });
+    registerAdminUsersRoutes(app, { db: opts.db, auth: opts.auth });
   }
 
   return app;
