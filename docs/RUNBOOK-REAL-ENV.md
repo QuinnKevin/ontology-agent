@@ -61,6 +61,15 @@ pnpm -C apps/web dev
 
 打开 `http://127.0.0.1:5173` → 用 `sales@local.test` 或 `admin@local.test` 登录。Vite 把 `/api` 代理到 3001。
 
+也可以只起后端、用构建产物（同源 3001，不需要 Vite）：
+
+```powershell
+pnpm -C apps/web build
+# 重新启动 pnpm -C apps/server dev 后，打开 http://127.0.0.1:3001/
+```
+
+`buildApp({webDist})` 会在 `webDist` 存在时用 @fastify/static 托管 `apps/web/dist`（默认就是 server 启动时的 `../../web/dist`；可用 `WEB_DIST` 覆盖）。API 路由优先，静态页只挂在 `/` 下。
+
 ## 4. 看什么（用 curl 走一遍）
 
 Windows 用 `curl.exe`；Cookie 存到 `cookies.txt`。
