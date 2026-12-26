@@ -5,6 +5,7 @@
 | 状态 | 待确认（2026-12-26） |
 | 对应 | PRD-003 运行形态：独立 Web 服务（2026-12-26 已定） |
 | 本次修订 | 按反馈改：① DSH 不钉版本、按服务接入并能跟升级；② 权限的复用评估（CASL / better-auth / Casbin / OpenFGA 等） |
+| 技术验证 | 已通过：见 [SPIKE-DSH-SDK.md](./SPIKE-DSH-SDK.md)（SDK 会话、事件流、MCP 工具、SQLite 持久化与 resume） |
 
 ## 0. 结论
 
