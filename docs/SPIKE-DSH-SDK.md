@@ -23,7 +23,7 @@
 | 运行时 | Node 24.22.3（本机 bundled） |
 | DSH | `@deepseek-ai/dsh@0.4.0-alpha.2`（npm alpha 通道，2026-12-26 当日最新） |
 | SDK client | `@deepseek-ai/dsh-sdk-client@0.4.0-alpha.2` |
-| MCP SDK | `@modelcontextprotocol/sdk@1.32.3` |
+| MCP SDK | v2：`@modelcontextprotocol/server@2.6.0` + `@modelcontextprotocol/fastify@2.0.1` + `@modelcontextprotocol/node@2.1.3`（先试过 v1 的 `@modelcontextprotocol/sdk@1.32.3`，也能通；正式选 v2） |
 | DSH_HOME | 独立目录 `spike-dsh-sdk/dsh-home`（不动桌面端 `~/.dsh`） |
 | 模型 | `deepseek-official / deepseek-v4-flash`（用本机已登录的 DeepSeek 凭据副本，验证用；不入仓库） |
 | 安装 | `npm install` 741 包，约 5 分钟 |
@@ -36,12 +36,13 @@
 | 2 | 建会话 → 发一句 → 收事件流 → 拿最终回答 | ✅ | session `session-4772…`；16 个事件、18 个通知；回答 `SPARK_OK` |
 | 3 | 自定义预设替换默认 preset | ✅ | 系统消息 = 我们的中文人设；不是默认 coding agent 人设 |
 | 4 | 请求里只暴露我们想要的工具 | ✅ | request header：`mcp__ontology__ontology_query` + 3 个 MCP 资源工具；无 shell / 文件 / web / subagent |
-| 5 | 我们自己的 MCP server（Streamable HTTP，Bearer 头校验） | ✅ | `tools/list` → ontology_query；`tools/call` 返回「查到 2 条订单…」 |
+| 5 | 我们自己的 MCP server（Streamable HTTP，Bearer 头校验） | ✅ | v1 SDK 与 **v2 SDK（`@modelcontextprotocol/server` + `@modelcontextprotocol/fastify`）** 都打通；v2 的 `tools/list` → ontology_query；`tools/call` 返回「查到 2 条订单…[v2]」 |
 | 6 | 模型会自动调用这个 MCP 工具并用结果回答 | ✅ | `tool/call` → `mcp__ontology__ontology_query`；`tool/result` 有文本；最终回答含「SO-1001 / SO-1002」 |
 | 7 | 会话持久化改 SQLite | ✅ | `sessions/.segments/sessions.sqlite` 360 KB；JSONL 留存的是之前旧会话 |
 | 8 | 进程退出后按 sessionId 恢复续聊并记住上下文 | ✅ | 新进程 `resumeSession`：同一 sessionId；答出上轮暗号 `MANGO-742` |
 | 9 | 重启后 MCP 工具仍然可用 | ✅ | resume 后再次 `tool/call` → ontology_query，回答与首次一致 |
 | 10 | 两个 DSH 子进程共用同一个 SQLite 会话库并发 | ✅（初步） | 两个不同 sessionId 同时跑均 completed |
+| 10b | MCP v2 server ↔ DSH 0.4.0-alpha.2 | ✅ | session `session-a1ad…`；`tool/call` → `mcp__ontology__ontology_query`；tool result 含 `[v2]` |
 | 11 | 自动压缩 / 跨会话检索 / skill 文件 / subagent | 未测 | 这次不需要；按需再验 |
 | 12 | DSH 升级后的兼容性 | 未测（要等下一版） | 见第 5 节 |
 | 13 | 多会话 / 长对话的资源占用 | 未测 | 下一步补一个简表 |
@@ -53,7 +54,8 @@
    - 会话持久化：`session-persistence-jsonl.disabled = true`，插入 `@deepseek-ai/dsh-session-persistence-sqlite`，root 指向 `dshHomePath('sessions')`。
    - 自定义 preset：插入 `@deepseek-ai/dsh-agent-preset`（id=ontology，persona + time-context + compaction group），并把 `agent-preset-registry.config.default` 设为 `ontology`。
    - MCP 客户端：插入 `@deepseek-ai/dsh-mcp-client`（`serverName: ontology`、`transport: streamable-http`、`url`、`headers.Authorization`）。
-3. **MCP server**：`@modelcontextprotocol/sdk` 的 `McpServer` + `StreamableHTTPServerTransport`（无状态：sessionIdGenerator undefined）；每个 POST 都验 `Authorization: Bearer <token>`。spike 里只做 1 个 `ontology_query` 工具。
+3. **MCP server**：v2 官方 SDK——`@modelcontextprotocol/server` 的 `McpServer.registerTool(...)` + `@modelcontextprotocol/fastify` 的 `createMcpFastifyApp()` + `@modelcontextprotocol/node` 的 `NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined })`；每个 POST 都验 `Authorization: Bearer <token>`。spike 里只做 1 个 `ontology_query` 工具。
+   - 先试的 v1 `@modelcontextprotocol/sdk@1.32.3` 也能被 DSH 调通（DSH 回退到旧协议）；仍按评估改用 v2（当前官方主线）。v2 的 2026-07-28 协议是无状态每请求模型。
 4. **事件**：`run()` 返回 `events`（`tool/call`、`tool/result`、`assistant/message`、`turn/end` 等）；流式展示用 `onNotification`。判断一次回合结束看 `turn/end` / `finishReason`。
 5. **恢复**：新进程 `await harness.resumeSession(sessionId)` → `session.run(...)`；传同一个 sessionId 才算接上。
 6. **版本信息**：SDK 的 `initialize` 返回 `serverInfo.name/version`（wire-stable identity），可以写进冒烟报告；配合 `dsh --version`。
