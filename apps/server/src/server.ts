@@ -1,12 +1,28 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
+import { openDb } from './db/client.ts';
+import { migrate } from './db/migrate.ts';
+import { createAuth } from './auth.ts';
 
 export async function startServer(): Promise<string> {
+  try { process.loadEnvFile('.env'); } catch { /* no .env file is fine */ }
   const config = loadConfig();
-  const app = buildApp();
+  if (config.databasePath !== ':memory:') mkdirSync(dirname(config.databasePath), { recursive: true });
+  const appDb = openDb(config.databasePath);
+  migrate(appDb);
+  const app = buildApp({ db: appDb, auth: createAuth(appDb) });
   const address = await app.listen({ port: config.port, host: config.host });
   console.log(`ontology-agent server listening on ${address}`);
+  const shutdown = async (): Promise<void> => {
+    await app.close();
+    appDb.sqlite.close();
+    process.exit(0);
+  };
+  process.once('SIGINT', () => void shutdown());
+  process.once('SIGTERM', () => void shutdown());
   return address;
 }
 

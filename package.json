@@ -5,6 +5,7 @@
     "server:dev": "pnpm --dir apps/server dev",
     "server:test": "pnpm --dir apps/server test",
     "server:typecheck": "pnpm --dir apps/server typecheck",
-    "web:dev": "pnpm --dir apps/web dev"
+    "web:dev": "pnpm --dir apps/web dev",
+    "server:seed": "pnpm --dir apps/server seed:dev"
   }
 }

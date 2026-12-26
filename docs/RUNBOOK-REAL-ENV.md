@@ -1,0 +1,117 @@
+# RUNBOOK：真实环境 M1（本地）
+
+> 状态：M1（身份 / 角色 / 权限 / SQLite 本体与数据 API）本地可跑。**还不是试点版本**：尚无候选、审批、审计、CSV 导入、DSH 对话、备份。
+> 目标读者：开发、产品经理（在 Windows PowerShell 下照做即可）。
+
+## 1. 准备
+
+- Node.js ≥ 24、pnpm。
+- 在仓库根目录 `ontology-agent/` 执行。
+
+第一次：
+
+```powershell
+pnpm install
+Copy-Item apps/server/.env.example apps/server/.env
+```
+
+打开 `apps/server/.env`，把 `BETTER_AUTH_SECRET` 换成随机字符串（至少 32 个字符）。生成一条可复制：
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+## 2. 环境变量
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `PORT` | 3001 | 服务端口 |
+| `HOST` | 127.0.0.1 | 监听地址（本地） |
+| `BETTER_AUTH_SECRET` | — | **必填**，登录签名密钥（≥ 32 字符） |
+| `BETTER_AUTH_URL` | http://127.0.0.1:3001 | 登录回调使用的服务地址 |
+| `DATABASE_PATH` | data/dev.sqlite | 业务 SQLite 文件（相对 apps/server 运行目录） |
+| `SEED_DEV_PASSWORD` | dev-password-123 | 两个开发账号的密码（仅 dev seed 用） |
+
+`.env` 不进仓库（.gitignore 已忽略）；`apps/server/.env.example` 是模板。
+
+## 3. 灌开发种子 → 启动
+
+```powershell
+pnpm -C apps/server seed:dev
+pnpm -C apps/server dev
+```
+
+`seed:dev` 会**清空** `DATABASE_PATH` 的所有表再写入：4 个角色、两个账号、mini 本体（customer / order / assignment）、7 条样例数据、sales 的 1 条 object grant。**仅限开发**，不要对试点的真实库执行。
+
+开发账号（密码 = `SEED_DEV_PASSWORD`，默认 `dev-password-123`）：
+
+| 账号 | 角色 |
+| --- | --- |
+| admin@local.test | admin（本体管理员） |
+| sales@local.test | sales（业务员） |
+
+服务启动后：`http://127.0.0.1:3001/health` → `{ "ok": true }`。
+
+## 4. 看什么（用 curl 走一遍）
+
+Windows 用 `curl.exe`；Cookie 存到 `cookies.txt`。
+
+> better-auth 对改状态的登录请求要求同源 **Origin**：浏览器会自动带上；用 curl 时需手动加 `-H "Origin: http://127.0.0.1:3001"`（下面的命令已加）。
+
+```powershell
+# 登录 sales
+curl.exe -s -c cookies-sales.txt -H "Content-Type: application/json" -H "Origin: http://127.0.0.1:3001" -d '{"email":"sales@local.test","password":"dev-password-123"}' http://127.0.0.1:3001/api/auth/sign-in/email
+
+# 当前用户 + 角色
+curl.exe -s -b cookies-sales.txt http://127.0.0.1:3001/api/me
+
+# 只看得到被授权的对象（应只有 order），属性里没有 cost_usd
+curl.exe -s -b cookies-sales.txt http://127.0.0.1:3001/api/ontology
+
+# 只看得到 owner=王强 的 2 条订单，且没有 cost_usd 字段
+curl.exe -s -b cookies-sales.txt http://127.0.0.1:3001/api/data/order
+```
+
+预期：`/api/data/order` 返回 `total: 2`、`rows` 只含 ORD-002 / ORD-003；字段只有 order_no / owner / total_amount_usd。
+
+**越权测试**：用户筛选只能收窄，不能放宽。
+
+```powershell
+# owner=李四 → total 0
+curl.exe -s -b cookies-sales.txt --get --data-urlencode 'filter={"owner":"李四"}' http://127.0.0.1:3001/api/data/order
+
+# $in 李四+王强 → 仍只有 2 条 王强
+curl.exe -s -b cookies-sales.txt --get --data-urlencode 'filter={"owner":{"$in":["李四","王强"]}}' http://127.0.0.1:3001/api/data/order
+
+# 未授权的对象 → 403
+curl.exe -s -i -b cookies-sales.txt http://127.0.0.1:3001/api/data/customer
+```
+
+管理员（`admin@local.test`）登录后：
+
+```powershell
+curl.exe -s -c cookies-admin.txt -H "Content-Type: application/json" -H "Origin: http://127.0.0.1:3001" -d '{"email":"admin@local.test","password":"dev-password-123"}' http://127.0.0.1:3001/api/auth/sign-in/email
+curl.exe -s -b cookies-admin.txt http://127.0.0.1:3001/api/admin/users
+```
+
+可看到用户 + 角色；`PUT /api/admin/users/:id/role` 可改别人的角色（不能改自己的，非 admin 403）。
+
+## 5. 数据模型与限制（M1）
+
+- 授权数据：`app_object_grants(role_id, object_name, row_filter JSON, visible_props JSON)`、`app_action_grants`。**M1 还没有配置 grant 的界面/接口**，由 seed 或 SQL 写入。
+- 行级过滤：`{"owner":"王强"}` 等值、`{"owner":{"$in":[...]}}`；用户传入的 `filter` 永远与 grant 条件 AND。未知操作符 → 400。
+- 字段可见性：`visible_props` 为 null 表示全部；数组表示仅这些。
+- 所有数据在一个 SQLite：`DATABASE_PATH`（better-auth 的 user/session/account/verification 也在里面）。
+- `/api/ontology` 只返回当前用户有 grant 的对象，并删掉不可见属性。
+- 数据 API：`GET /api/data/:objectType?limit=&offset=&filter=`，limit 默认 50、最大 200；返回 `{objectType,total,rows:[{id,props,version}]}`。
+
+## 6. 已知未做（M1 之外）
+
+候选、审批、复验/事务、审计、CSV 导入、本体版本管理、DSH 对话与 MCP 工具、部署/备份。见 [M1 实施计划](./superpowers/plans/2026-12-26-real-env-m1-foundation.md) 的 M2–M5。
+
+## 7. 测试
+
+```powershell
+pnpm -C apps/server test
+pnpm -C apps/server typecheck
+```

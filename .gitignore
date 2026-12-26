@@ -2,3 +2,5 @@ node_modules/
 .superpowers/
 
 tmp-dbg-*/
+.env
+apps/server/data/

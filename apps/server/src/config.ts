@@ -1,6 +1,7 @@
 export interface ServerConfig {
   port: number;
   host: string;
+  databasePath: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -9,5 +10,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     throw new Error('PORT must be an integer between 1 and 65535');
   }
   const host = env.HOST?.trim() || '127.0.0.1';
-  return { port, host };
+  const databasePath = env.DATABASE_PATH?.trim() || 'data/dev.sqlite';
+  return { port, host, databasePath };
 }
